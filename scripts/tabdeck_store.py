@@ -415,11 +415,58 @@ def detect_beautification_theme() -> Dict[str, Any]:
     return detected
 
 
+def detect_remote_control_info() -> Dict[str, Any]:
+    """Read-only check of Antigravity's Remote Control settings in ~/.gemini/config/config.json."""
+    info: Dict[str, Any] = {
+        "enabled": False,
+        "hostname": "",
+        "dashboardUrl": "https://antigravity.google.com",
+    }
+    agy_cfg_path = CONFIG_DIR / "config.json"
+    if agy_cfg_path.is_file():
+        try:
+            agy_cfg = json.loads(agy_cfg_path.read_text(encoding="utf-8"))
+            us = agy_cfg.get("userSettings") or {}
+            info["enabled"] = bool(us.get("remoteControlEnabled", False))
+            info["hostname"] = str(us.get("remoteControlHostname") or "")
+        except Exception:
+            pass
+    return info
+
+
+def normalize_remote_control_base(raw: str) -> str:
+    """Validate and normalize a user-supplied Remote Control instance URL or ID."""
+    s = (raw or "").strip()
+    if not s:
+        return ""
+    m = re.match(r"^https://antigravity\.google\.com/r/([A-Za-z0-9._\-]+)", s)
+    if m:
+        return f"https://antigravity.google.com/r/{m.group(1)}"
+    if re.match(r"^[A-Za-z0-9._\-]{4,128}$", s):
+        return f"https://antigravity.google.com/r/{s}"
+    if s.rstrip("/") == "https://antigravity.google.com":
+        return "https://antigravity.google.com"
+    return ""
+
+
+def build_remote_conversation_url(remote_base_url: str, conv_id: str) -> str:
+    base = normalize_remote_control_base(remote_base_url)
+    cid = conv_id.strip() if conv_id else ""
+    if base.startswith("https://antigravity.google.com/r/") and cid:
+        return f"{base}?p=c%2F{cid}"
+    if base:
+        return base
+    return "https://antigravity.google.com"
+
+
 def default_layout(conversations: List[Dict[str, Any]]) -> Dict[str, Any]:
     initial_tabs = [c["id"] for c in conversations[:4] if c.get("id")]
     active_tab = initial_tabs[0] if initial_tabs else None
     return {
         "version": 1,
+        "workspaceMode": "sidebar-detach",
+        "detachMode": "auto",  # auto | remote_app | remote_tab | native
+        "remoteControlUrl": "",
         "themeMode": "auto",  # auto | host | crystal | obsidian-prism | chrome
         "language": "auto",   # auto | zh | en | fr | it | es | de | ru | ja | ko
         "drawerOpen": True,
@@ -431,6 +478,7 @@ def default_layout(conversations: List[Dict[str, Any]]) -> Dict[str, Any]:
             "activeTab": active_tab,
         },
         "activePaneId": "pane-1",
+        "floatingWindows": [],
     }
 
 
@@ -496,3 +544,81 @@ def update_conversation(
     if resp is None:
         return {"ok": False, "error": "ConversationService unavailable."}
     return {"ok": True, "conversation": resp}
+
+
+def send_message_via_official_api(
+    data_dir: Path,
+    message: str,
+    source_conv_id: str = "",
+    mode: str = "continue",
+    model: str = "flash",
+    project_id: str = "",
+) -> Dict[str, Any]:
+    """Send a message via official ConversationService/CreateConversation.
+
+    - mode == 'continue' with source_conv_id: carries the recent turns of source_conv_id
+      as compact context into a linked continuation conversation in the same project.
+    - mode == 'new': starts a clean new conversation in the same (or selected) project.
+    """
+    text = (message or "").strip()
+    if not text:
+        return {"ok": False, "error": "Message cannot be empty."}
+
+    resolved_project = (project_id or "").strip()
+    base_title = ""
+    context_block = ""
+
+    if source_conv_id.strip():
+        try:
+            cid = _safe_conv_id(source_conv_id)
+            meta = call_conversation_service("GetConversation", {"conversationId": cid}, data_dir)
+            if meta:
+                if not resolved_project:
+                    resolved_project = str((meta.get("metadata") or {}).get("projectId") or "")
+                ann = meta.get("annotations") or {}
+                st = meta.get("state") or {}
+                base_title = str(ann.get("title") or st.get("summary") or "").strip()
+            if mode == "continue":
+                tr_data = get_transcript(cid, data_dir, max_messages=16)
+                recent = [m for m in tr_data.get("messages", []) if m.get("role") in ("user", "assistant")][-6:]
+                if recent:
+                    lines: List[str] = []
+                    for m in recent:
+                        role_tag = "User" if m.get("role") == "user" else "Assistant"
+                        snippet = str(m.get("text") or "").strip().replace("\n", " ")[:480]
+                        if snippet:
+                            lines.append(f"- {role_tag}: {snippet}")
+                    if lines:
+                        context_block = (
+                            f"[Continuing from conversation \"{base_title or cid[:12]}\" (ID: {cid})]\n"
+                            "Recent conversation context:\n"
+                            + "\n".join(lines)
+                            + "\n\nFollow-up request:\n"
+                        )
+        except Exception:
+            pass
+
+    if mode == "continue" and base_title:
+        clean_title = base_title[2:].strip() if base_title.startswith("↳ ") else base_title
+        title = f"↳ {clean_title}"[:72]
+    else:
+        title = text.splitlines()[0][:60]
+
+    prompt_text = f"{context_block}{text}" if context_block else text
+    res = create_conversation(
+        data_dir,
+        title=title,
+        prompt=prompt_text,
+        project_id=resolved_project,
+        model=model or "flash",
+    )
+    if not res.get("ok"):
+        return res
+    conv = res.get("conversation") or {}
+    return {
+        "ok": True,
+        "conversationId": str(conv.get("id") or ""),
+        "title": title,
+        "mode": mode,
+        "conversation": conv,
+    }

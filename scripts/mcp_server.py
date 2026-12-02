@@ -27,7 +27,7 @@ from desktop_bridge import DesktopBridge  # noqa: E402
 
 APP_URI = "ui://tabdeck/app.html"
 SERVER_NAME = "tabdeck"
-SERVER_VERSION = "1.1.0"
+SERVER_VERSION = "1.2.0"
 
 _BRIDGE: Optional[DesktopBridge] = None
 
@@ -154,6 +154,28 @@ TOOL_DEFINITIONS: List[Dict[str, Any]] = [
                 "alwaysOnTop": {"type": "boolean"},
                 "width": {"type": "integer"},
                 "height": {"type": "integer"},
+                "detachMode": {"type": "string"},
+                "remoteControlUrl": {"type": "string"},
+            },
+        },
+        "_meta": {"ui": {"visibility": ["app"]}},
+    },
+    {
+        "name": "app_send_message",
+        "title": "Send follow-up or start conversation",
+        "description": (
+            "Internal app tool: sends a message via official ConversationService/CreateConversation "
+            "(either continuing with recent conversation context or starting a fresh chat)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "required": ["message"],
+            "properties": {
+                "message": {"type": "string"},
+                "sourceConversationId": {"type": "string"},
+                "mode": {"type": "string"},
+                "model": {"type": "string"},
+                "projectId": {"type": "string"},
             },
         },
         "_meta": {"ui": {"visibility": ["app"]}},
@@ -192,6 +214,7 @@ def handle_tool_call(name: str, args: Dict[str, Any], data_dir: Path) -> Dict[st
         focus_id = str(args.get("focusConversationId") or "").strip()
         bridge = get_bridge(data_dir)
         pending_docks = bridge.drain_pending_docks()
+        remote_info = store.detect_remote_control_info()
         structured = {
             "conversations": conv_data["conversations"],
             "projects": conv_data["projects"],
@@ -199,6 +222,7 @@ def handle_tool_call(name: str, args: Dict[str, Any], data_dir: Path) -> Dict[st
             "source": conv_data["source"],
             "layout": layout,
             "detectedTheme": theme,
+            "remoteControl": remote_info,
             "focusConversationId": focus_id or None,
             "pendingDockIds": pending_docks,
             "osWindowSupported": True,
@@ -256,9 +280,11 @@ def handle_tool_call(name: str, args: Dict[str, Any], data_dir: Path) -> Dict[st
 
     if name == "app_open_os_window":
         cid = str(args.get("conversationId") or "").strip()
-        if not cid:
-            return make_tool_result("Missing conversationId", {"ok": False}, is_error=True)
         bridge = get_bridge(data_dir)
+        layout = store.load_layout(data_dir, [])
+        d_mode = str(args.get("detachMode") or layout.get("detachMode") or "auto")
+        if not cid and d_mode not in ("remote_tab", "remote_app"):
+            return make_tool_result("Missing conversationId", {"ok": False}, is_error=True)
         res = bridge.open_os_window(
             conv_id=cid,
             title=str(args.get("title") or "TabDeck"),
@@ -267,10 +293,27 @@ def handle_tool_call(name: str, args: Dict[str, Any], data_dir: Path) -> Dict[st
             lang=str(args.get("lang") or "zh"),
             always_on_top=bool(args.get("alwaysOnTop", False)),
             width=int(args.get("width") or 580),
-            height=int(args.get("height") or 720),
+            height=int(args.get("height") or 740),
+            detach_mode=d_mode,
+            remote_base_url=str(args.get("remoteControlUrl") or layout.get("remoteControlUrl") or ""),
         )
         return make_tool_result(
             f"Opened detached OS window ({res.get('mode', 'unknown')})" if res.get("ok") else str(res.get("error", "Failed")),
+            res,
+            is_error=not res.get("ok", False),
+        )
+
+    if name == "app_send_message":
+        res = store.send_message_via_official_api(
+            data_dir,
+            message=str(args.get("message") or ""),
+            source_conv_id=str(args.get("sourceConversationId") or ""),
+            mode=str(args.get("mode") or "continue"),
+            model=str(args.get("model") or "flash"),
+            project_id=str(args.get("projectId") or ""),
+        )
+        return make_tool_result(
+            "Message sent" if res.get("ok") else str(res.get("error", "Failed")),
             res,
             is_error=not res.get("ok", False),
         )

@@ -47,6 +47,7 @@ const state = {
   hostTheme: 'light',
   hostLocale: '',
   detectedTheme: { plugin: null, displayName: 'Host Native', cornerStyle: 'balanced', motionLevel: 'subtle' },
+  remoteControl: { enabled: false, hostname: '', dashboardUrl: 'https://antigravity.google.com' },
   apiConnected: false,
   conversations: [],
   convMap: new Map(),
@@ -55,6 +56,8 @@ const state = {
   layout: {
     version: 1,
     workspaceMode: 'sidebar-detach', // 'chrome-tabs' | 'sidebar-detach'
+    detachMode: 'auto',              // 'auto' | 'remote_app' | 'native' | 'remote_tab'
+    remoteControlUrl: '',
     themeMode: 'auto',               // 'auto' | 'crystal' | 'obsidian-prism' | 'chrome' | 'host'
     language: 'auto',
     drawerOpen: true,
@@ -69,6 +72,7 @@ const state = {
   dropHover: null,   // { paneId, zone }
   ctxMenu: null,     // { x, y, convId, paneId, floatId }
   showNewModal: false,
+  showSettingsModal: false,
   creatingChat: false,
   maxZ: 40,
 };
@@ -117,9 +121,14 @@ function hydrateBootstrap(data) {
       state.hostTheme = data.detectedTheme.hostThemeMode;
     }
   }
+  if (data.remoteControl) {
+    state.remoteControl = data.remoteControl;
+  }
   if (data.layout && data.layout.root) {
     state.layout = {
       workspaceMode: 'sidebar-detach',
+      detachMode: 'auto',
+      remoteControlUrl: '',
       themeMode: 'auto',
       language: 'auto',
       drawerOpen: true,
@@ -213,8 +222,8 @@ async function refreshAll(silent = false) {
   }
 }
 
-async function detachToOsWindow(convId, fromPaneId = null) {
-  if (!convId) return;
+async function detachToOsWindow(convId, fromPaneId = null, overrideMode = null) {
+  if (!convId && overrideMode !== 'remote_tab' && overrideMode !== 'remote_app') return;
   const skin = document.documentElement.getAttribute('data-skin') || 'crystal';
   const theme = document.documentElement.getAttribute('data-theme') || 'light';
   const res = await callServer('app_open_os_window', {
@@ -224,8 +233,10 @@ async function detachToOsWindow(convId, fromPaneId = null) {
     theme,
     lang: lang(),
     alwaysOnTop: false,
-    width: 580,
-    height: 720,
+    width: 600,
+    height: 750,
+    detachMode: overrideMode || state.layout.detachMode || 'auto',
+    remoteControlUrl: state.layout.remoteControlUrl || '',
   }).catch(() => ({ ok: false }));
 
   if (res?.ok && fromPaneId) {
@@ -238,6 +249,25 @@ async function detachToOsWindow(convId, fromPaneId = null) {
       scheduleSaveLayout();
       render();
     }
+  }
+}
+
+async function quickSendInPane(paneId, sourceConvId, text) {
+  const msg = (text || '').trim();
+  if (!msg) return;
+  const res = await callServer('app_send_message', {
+    message: msg,
+    sourceConversationId: sourceConvId || '',
+    mode: sourceConvId ? 'continue' : 'new',
+    model: 'flash',
+  }).catch(() => ({ ok: false }));
+  if (res?.ok && res.conversationId) {
+    const opened = openTabInPane(state.layout.root, paneId, res.conversationId);
+    state.layout.root = opened.root;
+    state.layout.activePaneId = opened.activePaneId;
+    scheduleSaveLayout();
+    await refreshAll();
+    fetchTranscript(res.conversationId, true);
   }
 }
 
@@ -405,6 +435,7 @@ function renderPaneNode(pane, L) {
           ${msgCount}
         </div>
         <div class="pane-actions">
+          <button class="tiny-btn" type="button" data-remote-conv="${escapeHtml(activeId)}" data-pane-id="${escapeHtml(pane.id)}" title="${escapeHtml(t(L, 'popOutRemote'))}">💬</button>
           <button class="tiny-btn" type="button" data-oswin-conv="${escapeHtml(activeId)}" data-pane-id="${escapeHtml(pane.id)}" title="${escapeHtml(t(L, 'popOutDesktop'))}">⧉</button>
           <button class="tiny-btn" type="button" data-pane-split-right="${escapeHtml(pane.id)}" data-conv-id="${escapeHtml(activeId)}" title="${escapeHtml(t(L, 'splitRightBtn'))}">◫</button>
           <button class="tiny-btn" type="button" data-pane-split-down="${escapeHtml(pane.id)}" data-conv-id="${escapeHtml(activeId)}" title="${escapeHtml(t(L, 'splitDownBtn'))}">⬓</button>
@@ -414,7 +445,11 @@ function renderPaneNode(pane, L) {
       </div>
       <div class="messages-scroll" data-scroll-pane="${escapeHtml(pane.id)}" data-scroll-conv="${escapeHtml(activeId)}">
         ${renderMessagesHtml(activeId, L)}
-      </div>`;
+      </div>
+      <form class="pane-composer" data-pane-send="${escapeHtml(pane.id)}" data-source-conv="${escapeHtml(activeId)}">
+        <input class="pane-input" name="msg" placeholder="${escapeHtml(t(L, 'quickSendPlaceholder'))}" autocomplete="off" />
+        <button class="icon-btn primary" type="submit">${escapeHtml(t(L, 'sendBtn'))}</button>
+      </form>`;
   }
 
   let dropOverlayHtml = '';
@@ -541,8 +576,11 @@ function renderContextMenu(L) {
   const c = state.convMap.get(m.convId);
   const pinned = Boolean(c?.pinned);
   const starred = Boolean(c?.starred);
-  return `<div class="ctx-menu" style="left:${Math.min(m.x, window.innerWidth - 220)}px;top:${Math.min(m.y, window.innerHeight - 310)}px">
+  return `<div class="ctx-menu" style="left:${Math.min(m.x, window.innerWidth - 240)}px;top:${Math.min(m.y, window.innerHeight - 360)}px">
+    <button class="ctx-item" data-ctx="remote-app">💬 ${escapeHtml(t(L, 'popOutRemote'))}</button>
     <button class="ctx-item" data-ctx="os-window">⧉ ${escapeHtml(t(L, 'popOutDesktop'))}</button>
+    <button class="ctx-item" data-ctx="remote-tab">🌐 ${escapeHtml(t(L, 'openChromeTab'))}</button>
+    <div class="ctx-sep"></div>
     <button class="ctx-item" data-ctx="split-right">◫ ${escapeHtml(t(L, 'splitRightBtn'))}</button>
     <button class="ctx-item" data-ctx="split-down">⬓ ${escapeHtml(t(L, 'splitDownBtn'))}</button>
     <button class="ctx-item" data-ctx="popout">↗ ${escapeHtml(t(L, 'popOut'))}</button>
@@ -592,6 +630,43 @@ function renderNewChatModal(L) {
       <div class="modal-actions">
         <button class="icon-btn" type="button" data-action="close-modal">${escapeHtml(t(L, 'cancel'))}</button>
         <button class="icon-btn primary" type="submit" ${state.creatingChat ? 'disabled' : ''}>${escapeHtml(t(L, state.creatingChat ? 'creating' : 'create'))}</button>
+      </div>
+    </form>
+  </div>`;
+}
+
+function renderSettingsModal(L) {
+  if (!state.showSettingsModal) return '';
+  const rc = state.remoteControl || {};
+  const dm = state.layout.detachMode || 'auto';
+  const rcStatus = rc.enabled
+    ? `✓ Remote Control ON (${rc.hostname || 'local'})`
+    : 'Remote Control OFF (enable in Antigravity Settings → Application)';
+  return `<div class="modal-mask" id="settingsModalMask">
+    <form class="modal-card" id="settingsForm">
+      <h3>⚙ ${escapeHtml(t(L, 'settingsTitle'))}</h3>
+      <div class="hint-box">
+        <div><strong>${escapeHtml(rcStatus)}</strong></div>
+        <div style="margin-top:4px">
+          <button class="tiny-btn" type="button" data-action="open-rc-dashboard">🌐 ${escapeHtml(t(L, 'openDashboard'))}</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>${escapeHtml(t(L, 'remoteUrlLabel'))}</label>
+        <input name="remoteControlUrl" value="${escapeHtml(state.layout.remoteControlUrl || '')}" placeholder="${escapeHtml(t(L, 'remoteUrlPlaceholder'))}" />
+      </div>
+      <div class="field">
+        <label>${escapeHtml(t(L, 'detachModeLabel'))}</label>
+        <select name="detachMode">
+          <option value="auto" ${dm === 'auto' ? 'selected' : ''}>${escapeHtml(t(L, 'detachAuto'))}</option>
+          <option value="remote_app" ${dm === 'remote_app' ? 'selected' : ''}>${escapeHtml(t(L, 'detachRemoteApp'))}</option>
+          <option value="native" ${dm === 'native' ? 'selected' : ''}>${escapeHtml(t(L, 'detachNative'))}</option>
+          <option value="remote_tab" ${dm === 'remote_tab' ? 'selected' : ''}>${escapeHtml(t(L, 'detachRemoteTab'))}</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button class="icon-btn" type="button" data-action="close-settings">${escapeHtml(t(L, 'cancel'))}</button>
+        <button class="icon-btn primary" type="submit">${escapeHtml(t(L, 'save'))}</button>
       </div>
     </form>
   </div>`;
@@ -666,6 +741,7 @@ function render() {
         <button class="icon-btn" type="button" data-preset="grid-2x2" title="${escapeHtml(t(L, 'layoutGrid4'))}">⊞</button>
         <select class="select-ctl" id="themeSelect">${themeOpts}</select>
         <select class="select-ctl" id="langSelect">${langOpts}</select>
+        <button class="icon-btn" type="button" data-action="open-settings" title="${escapeHtml(t(L, 'settingsTitle'))}">⚙</button>
         <button class="icon-btn" type="button" data-action="refresh" title="${escapeHtml(t(L, 'refresh'))}">↻</button>
         <button class="icon-btn primary" type="button" data-action="open-new-modal">+ ${escapeHtml(t(L, 'newChat'))}</button>
       </div>
@@ -686,6 +762,7 @@ function render() {
 
     ${renderContextMenu(L)}
     ${renderNewChatModal(L)}
+    ${renderSettingsModal(L)}
   </div>`;
 
   restoreScrollPositions(scrollMap);
@@ -733,6 +810,32 @@ function bindEvents() {
     state.layout.language = e.target.value;
     scheduleSaveLayout();
     render();
+  });
+
+  // Settings modal form
+  document.getElementById('settingsForm')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    state.layout.remoteControlUrl = String(fd.get('remoteControlUrl') || '').trim();
+    state.layout.detachMode = String(fd.get('detachMode') || 'auto');
+    state.showSettingsModal = false;
+    scheduleSaveLayout();
+    render();
+  });
+
+  // Inline pane quick-send forms
+  rootEl.querySelectorAll('[data-pane-send]').forEach((form) => {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const inp = form.querySelector('input[name="msg"]');
+      const btn = form.querySelector('button[type="submit"]');
+      const text = (inp?.value || '').trim();
+      if (!text) return;
+      if (btn) btn.disabled = true;
+      await quickSendInPane(form.dataset.paneSend, form.dataset.sourceConv, text);
+      if (inp) inp.value = '';
+      if (btn) btn.disabled = false;
+    });
   });
 
   // New conversation modal form
@@ -1022,8 +1125,12 @@ document.addEventListener('click', async (e) => {
     const action = ctxItem.dataset.ctx;
     const { convId, paneId } = state.ctxMenu;
     state.ctxMenu = null;
-    if (action === 'os-window') {
-      detachToOsWindow(convId, paneId);
+    if (action === 'remote-app') {
+      detachToOsWindow(convId, paneId, 'remote_app');
+    } else if (action === 'remote-tab') {
+      detachToOsWindow(convId, paneId, 'remote_tab');
+    } else if (action === 'os-window') {
+      detachToOsWindow(convId, paneId, 'native');
     } else if (action === 'split-right') {
       const res = splitPaneWithTab(state.layout.root, paneId, convId, paneId || state.layout.activePaneId, 'right');
       state.layout.root = res.root;
@@ -1126,6 +1233,14 @@ document.addEventListener('click', async (e) => {
     scheduleSaveLayout();
     render();
     fetchTranscript(tabEl.dataset.tabConv, false);
+    return;
+  }
+
+  // Open Remote Control interactive window button
+  const remoteBtn = target.closest('[data-remote-conv]');
+  if (remoteBtn) {
+    e.stopPropagation();
+    detachToOsWindow(remoteBtn.dataset.remoteConv, remoteBtn.dataset.paneId || null, 'remote_app');
     return;
   }
 
@@ -1272,6 +1387,14 @@ document.addEventListener('click', async (e) => {
     } else if (act === 'close-modal') {
       state.showNewModal = false;
       render();
+    } else if (act === 'open-settings') {
+      state.showSettingsModal = true;
+      render();
+    } else if (act === 'close-settings') {
+      state.showSettingsModal = false;
+      render();
+    } else if (act === 'open-rc-dashboard') {
+      detachToOsWindow('', null, 'remote_tab');
     }
     return;
   }

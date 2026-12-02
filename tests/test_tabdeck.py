@@ -208,6 +208,28 @@ class TestMcpServerStdioProtocol(unittest.TestCase):
                     self.assertEqual(resp.status, 200)
                 self.assertEqual(bridge.drain_pending_docks(), ["conv-abc"])
                 self.assertEqual(bridge.drain_pending_docks(), [])
+
+                # Remote Control URL normalization & direct conversation URL routing
+                self.assertEqual(
+                    store.normalize_remote_control_base("https://antigravity.google.com/r/inst-42?p=c%2Fold"),
+                    "https://antigravity.google.com/r/inst-42",
+                )
+                self.assertEqual(
+                    store.normalize_remote_control_base("inst-42"),
+                    "https://antigravity.google.com/r/inst-42",
+                )
+                self.assertEqual(
+                    store.normalize_remote_control_base("https://evil.example.com/r/inst-42"),
+                    "",
+                )
+                rc_res = bridge.open_os_window(
+                    "conv-abc",
+                    detach_mode="auto",
+                    remote_base_url="https://antigravity.google.com/r/inst-42",
+                )
+                self.assertTrue(rc_res["ok"])
+                self.assertEqual(rc_res["mode"], "remote_app")
+                self.assertEqual(rc_res["url"], "https://antigravity.google.com/r/inst-42?p=c%2Fconv-abc")
             finally:
                 os.environ.pop("TABDECK_DRY_RUN", None)
 

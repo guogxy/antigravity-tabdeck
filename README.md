@@ -74,7 +74,9 @@ git clone https://github.com/guogxy/antigravity-tabdeck.git ~/.gemini/config/plu
 3. **Drag & drop gestures**:
    - **Split**: Drag any tab (or sidebar conversation) to the **left, right, top, or bottom edge** of any pane.
    - **Merge**: Drag any tab onto another pane's **tab strip** or **center area**.
-   - **Detach outside Antigravity (True OS Desktop Window)**: Drag any tab **past the outer edge of the Antigravity window**, click **`⧉`**, or right-click → **Detach OS Desktop Window**. Opens a real standalone native macOS window (or frameless Chromium `--app` window on Linux/Windows) that you can drag onto any monitor, pin **Always on Top (`📌`)**, and click **`↙ Dock Back`** to snap back into TabDeck's tab bar!
+   - **Detach outside Antigravity & Send Messages**:
+     - **Full Interactive Mode (Official Remote Control)**: Open **`⚙` Settings** in TabDeck once and paste your Remote Control instance URL (`https://antigravity.google.com/r/<instance-id>`). After that, dragging any tab past the outer window edge—or clicking **`💬`** / **`⧉`**—opens a frameless Chrome `--app` standalone desktop window directly on that exact conversation with **full follow-up messaging, command approvals, and question prompts** (reusing your Chrome Google sign-in!).
+     - **Native macOS Window + Built-in Composer (Zero Config)**: Without Remote Control configured (or via right-click → **Detach OS Desktop Window**), opens a native macOS window with **Always on Top (`📌`)**, **Dock Back (`↙`)**, and a **built-in bottom composer** to continue with recent context or start a new conversation via official `ConversationService`.
    - **Inline Pop-out**: Click `↗` to open a quick floating overlay inside the workspace.
    - **Resize**: Drag the divider bar between panes to customize widths/heights (layout persists automatically in `$PLUGIN_DATA/layout.json`).
 

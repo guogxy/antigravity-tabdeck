@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
-"""Local loopback HTTP bridge + native OS detached window launcher for TabDeck.
+"""Local loopback HTTP bridge + native OS & Remote Control standalone window launcher for TabDeck.
 
-Allows detaching any Antigravity conversation into a true independent OS window
-outside Antigravity's Electron window bounds (draggable across monitors, always-on-top
-toggle, resizable, live auto-refreshing, and 1-click Dock Back to TabDeck).
+Supports two complementary ways to detach conversations OUTSIDE Antigravity's app bounds:
+1. Official Remote Control Interactive Window: launches Chrome/Edge in frameless `--app` mode
+   pointing to `https://antigravity.google.com/r/<instance-id>?p=c%2F<conversation-id>` so you
+   can send follow-up messages directly into the original conversation, approve commands, and
+   answer question prompts (reusing your Chrome Google login).
+2. Native macOS NSWindow + WKWebView Window (zero config): true standalone desktop window with
+   Always-on-Top (`📌`), live auto-refresh, 1-click Dock Back (`↙`), AND a built-in bottom
+   composer to continue with context or start a new conversation via official ConversationService!
 
 Security:
-- Binds strictly to 127.0.0.1 on an ephemeral OS-assigned port.
+- Loopback HTTP server binds strictly to 127.0.0.1 on an ephemeral port.
 - Every endpoint requires a per-process random 24-byte URL-safe token.
 """
 
@@ -23,7 +28,7 @@ import threading
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 import tabdeck_store as store
 
@@ -56,9 +61,9 @@ DETACHED_HTML_TEMPLATE = r"""<!doctype html>
   --bg: radial-gradient(circle at 14% 10%, rgba(165, 243, 252, 0.34), transparent 46%),
         radial-gradient(circle at 86% 12%, rgba(196, 181, 253, 0.30), transparent 48%),
         linear-gradient(160deg, #f5f8ff 0%, #f8faff 55%, #f0f6fd 100%);
-  --surface: rgba(255, 255, 255, 0.80);
-  --surface-alt: rgba(241, 245, 255, 0.76);
-  --strip: rgba(226, 234, 248, 0.72);
+  --surface: rgba(255, 255, 255, 0.82);
+  --surface-alt: rgba(241, 245, 255, 0.78);
+  --strip: rgba(226, 234, 248, 0.74);
   --border: rgba(99, 102, 241, 0.16);
   --user-bg: linear-gradient(135deg, rgba(99, 102, 241, 0.10), rgba(6, 182, 212, 0.09));
 }
@@ -66,9 +71,9 @@ DETACHED_HTML_TEMPLATE = r"""<!doctype html>
   --bg: radial-gradient(circle at 18% 12%, rgba(99, 102, 241, 0.22), transparent 46%),
         radial-gradient(circle at 84% 18%, rgba(6, 182, 212, 0.18), transparent 46%),
         linear-gradient(160deg, #090d18 0%, #0d1222 55%, #0a101d 100%);
-  --surface: rgba(18, 24, 41, 0.86);
-  --surface-alt: rgba(26, 34, 56, 0.80);
-  --strip: rgba(11, 16, 29, 0.92);
+  --surface: rgba(18, 24, 41, 0.88);
+  --surface-alt: rgba(26, 34, 56, 0.82);
+  --strip: rgba(11, 16, 29, 0.94);
   --text: #eef2ff;
   --muted: #a5b4cf;
   --subtle: #6e7e9c;
@@ -94,32 +99,32 @@ html, body {
 }
 .win-shell { display: flex; flex-direction: column; width: 100%; height: 100%; }
 .titlebar {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 10px 12px 9px 78px; /* leaves room for macOS traffic lights */
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 10px 10px 9px 78px;
   background: var(--strip); border-bottom: 1px solid var(--border);
   backdrop-filter: blur(18px) saturate(160%);
   user-select: none; cursor: move; flex-shrink: 0;
 }
 .titlebar.non-macos { padding-left: 12px; cursor: default; }
-.tb-left { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1; }
+.tb-left { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--subtle); flex-shrink: 0; }
 .dot.running { background: var(--green); box-shadow: 0 0 0 3px rgba(16,185,129,0.24); animation: pulse 1.6s infinite; }
 @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.25); opacity: .75; } }
 .conv-select {
-  flex: 1; min-width: 110px; max-width: 340px; height: 26px; padding: 0 8px;
+  flex: 1; min-width: 96px; height: 26px; padding: 0 7px;
   border-radius: 7px; border: 1px solid var(--border); background: var(--surface);
   color: var(--text); font-size: 12px; font-weight: 600; outline: none; cursor: pointer;
 }
-.tb-right { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.tb-right { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
 .btn {
-  height: 26px; padding: 0 9px; border-radius: 7px; border: 1px solid var(--border);
+  height: 26px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--border);
   background: var(--surface); color: var(--text); font-size: 11.5px; font-weight: 600;
-  cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
 }
 .btn:hover { border-color: var(--accent); color: var(--accent); }
 .btn.active { background: var(--accent); color: #fff; border-color: transparent; }
 .messages {
-  flex: 1; overflow-y: auto; padding: 14px 16px 20px;
+  flex: 1; overflow-y: auto; padding: 14px 16px 16px;
   display: flex; flex-direction: column; gap: 12px;
 }
 .msg { display: flex; flex-direction: column; gap: 6px; max-width: 100%; }
@@ -139,7 +144,7 @@ html, body {
 .msg-body { font-size: 13px; line-height: 1.58; word-break: break-word; }
 .msg-body p { margin: 0 0 7px; }
 .msg-body p:last-child { margin-bottom: 0; }
-.msg-body h2, .msg-body h3, .msg-body h4 { margin: 8px 0 5px; font-size: 13.5px; }
+.msg-body h3 { margin: 8px 0 5px; font-size: 13.5px; }
 .msg-body ul { padding-left: 18px; margin: 4px 0 8px; }
 .msg-body code {
   font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px;
@@ -158,11 +163,41 @@ html, body {
 }
 details summary { cursor: pointer; font-size: 11.5px; font-weight: 600; color: var(--muted); }
 details p { margin-top: 4px; padding: 6px 8px; border-radius: 6px; background: rgba(100,116,139,0.09); font-size: 11.5px; white-space: pre-wrap; }
-.footer {
-  padding: 5px 12px; font-size: 11px; color: var(--subtle);
-  background: var(--surface); border-top: 1px solid var(--border);
-  display: flex; justify-content: space-between; flex-shrink: 0;
+.composer {
+  padding: 9px 12px 10px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  display: flex; flex-direction: column; gap: 6px;
+  flex-shrink: 0;
 }
+.comp-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  font-size: 11px; color: var(--muted);
+}
+.mode-pills { display: inline-flex; gap: 4px; }
+.pill {
+  border: 1px solid var(--border); background: var(--surface-alt); color: var(--muted);
+  border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 600; cursor: pointer;
+}
+.pill.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.comp-row { display: flex; align-items: flex-end; gap: 7px; }
+.comp-input {
+  flex: 1; min-height: 36px; max-height: 120px; resize: none;
+  border-radius: 9px; border: 1px solid var(--border); background: var(--surface-alt);
+  color: var(--text); padding: 8px 10px; font-family: inherit; font-size: 12.5px; line-height: 1.4;
+  outline: none;
+}
+.comp-input:focus { border-color: var(--accent); }
+.send-btn {
+  height: 36px; padding: 0 14px; border-radius: 9px; border: none;
+  background: var(--accent); color: #fff; font-weight: 700; font-size: 12.5px; cursor: pointer;
+}
+.send-btn:disabled { opacity: 0.5; cursor: wait; }
+.model-sel {
+  height: 22px; padding: 0 5px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--surface-alt); color: var(--text); font-size: 11px; outline: none;
+}
+.toast { font-size: 11px; color: var(--accent); min-height: 14px; }
 .empty { text-align: center; color: var(--muted); padding: 48px 16px; }
 </style>
 </head>
@@ -174,16 +209,36 @@ details p { margin-top: 4px; padding: 6px 8px; border-radius: 6px; background: r
       <select class="conv-select" id="convSelect"></select>
     </div>
     <div class="tb-right">
-      <button class="btn" id="pinBtn" type="button" title="Always on Top">📌 Pin</button>
-      <button class="btn" id="dockBtn" type="button" title="Dock Back to TabDeck">↙ Dock</button>
+      <button class="btn" id="remoteBtn" type="button" title="Open Full Interactive Remote Control Window">💬</button>
+      <button class="btn" id="pinBtn" type="button" title="Always on Top">📌</button>
+      <button class="btn" id="dockBtn" type="button" title="Dock Back to TabDeck">↙</button>
       <button class="btn" id="refreshBtn" type="button" title="Refresh">↻</button>
     </div>
   </header>
+
   <main class="messages" id="messages"></main>
-  <footer class="footer">
-    <span id="statusText">TabDeck Detached Desktop Window</span>
-    <span id="metaText"></span>
-  </footer>
+
+  <section class="composer">
+    <div class="comp-top">
+      <div class="mode-pills">
+        <button class="pill active" type="button" id="modeContinue">↳ Continue</button>
+        <button class="pill" type="button" id="modeNew">＋ New</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px">
+        <span id="metaText"></span>
+        <select class="model-sel" id="modelSel">
+          <option value="flash">Flash</option>
+          <option value="pro">Pro</option>
+          <option value="flash_lite">Flash Lite</option>
+        </select>
+      </div>
+    </div>
+    <div class="comp-row">
+      <textarea class="comp-input" id="msgInput" rows="1"></textarea>
+      <button class="send-btn" id="sendBtn" type="button">Send</button>
+    </div>
+    <div class="toast" id="toast"></div>
+  </section>
 </div>
 <script>
 const params = new URLSearchParams(location.search);
@@ -192,7 +247,9 @@ let currentConv = params.get('conv') || '';
 const SKIN = params.get('skin') || 'crystal';
 const THEME = params.get('theme') || 'light';
 const LANG = params.get('lang') || 'zh';
+const REMOTE_BASE = params.get('remote') || '';
 let pinned = params.get('pinned') === '1';
+let sendMode = 'continue';
 const hasNative = Boolean(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tabdeckNative);
 
 document.documentElement.setAttribute('data-skin', SKIN);
@@ -200,20 +257,50 @@ document.documentElement.setAttribute('data-theme', THEME);
 if (!hasNative) document.getElementById('titlebar').classList.add('non-macos');
 
 const L = LANG === 'zh'
-  ? { pin: '置顶', pinned: '已置顶', dock: '合并回主栏', loading: '正在加载...', empty: '暂无消息记录', running: '运行中', idle: '空闲', think: '思考过程', tools: '工具调用', foot: 'TabDeck 独立桌面窗口 · 可自由拖到任意屏幕' }
-  : { pin: 'Pin Top', pinned: 'Pinned', dock: 'Dock Back', loading: 'Loading...', empty: 'No messages yet', running: 'Running', idle: 'Idle', think: 'Thinking', tools: 'Tools', foot: 'TabDeck Detached OS Window · Drag across any screen' };
+  ? {
+      pin: '置顶', pinned: '已置顶', dock: '合并', remote: '完整交互窗',
+      empty: '暂无消息记录', running: '运行中', idle: '空闲', think: '思考过程', tools: '工具调用',
+      cont: '↳ 带上下文续聊', nw: '＋ 新建对话', send: '发送', sending: '发送中...',
+      phCont: '输入消息（自动携带本对话上下文通过官方 API 续聊，Enter 发送，Shift+Enter 换行）...',
+      phNew: '输入首条提示词，在当前项目新建对话（Enter 发送）...',
+      sentOk: '✓ 已发送，已切换至最新接续对话实时同步',
+      remoteHint: '已通过官方 Remote Control 打开完整交互窗口（可直接续聊原对话与审批）',
+    }
+  : {
+      pin: 'Pin', pinned: 'Pinned', dock: 'Dock', remote: 'Full Interactive',
+      empty: 'No messages yet', running: 'Running', idle: 'Idle', think: 'Thinking', tools: 'Tools',
+      cont: '↳ Continue w/ Context', nw: '＋ New Chat', send: 'Send', sending: 'Sending...',
+      phCont: 'Type a follow-up (carries recent context via official API, Enter to send)...',
+      phNew: 'Start a new conversation in this project (Enter to send)...',
+      sentOk: '✓ Sent! Switched to live continuation conversation.',
+      remoteHint: 'Opened official Remote Control window (full send & approvals).',
+    };
 
 document.getElementById('dockBtn').textContent = '↙ ' + L.dock;
-document.getElementById('statusText').textContent = L.foot;
+document.getElementById('remoteBtn').textContent = '💬 ' + L.remote;
+document.getElementById('modeContinue').textContent = L.cont;
+document.getElementById('modeNew').textContent = L.nw;
+document.getElementById('sendBtn').textContent = L.send;
 if (!hasNative) document.getElementById('pinBtn').style.display = 'none';
 
+function updateModeUI() {
+  document.getElementById('modeContinue').classList.toggle('active', sendMode === 'continue');
+  document.getElementById('modeNew').classList.toggle('active', sendMode === 'new');
+  document.getElementById('msgInput').placeholder = sendMode === 'continue' ? L.phCont : L.phNew;
+}
 function updatePinUI() {
   const b = document.getElementById('pinBtn');
   b.textContent = (pinned ? '📌 ' + L.pinned : '📌 ' + L.pin);
   b.classList.toggle('active', pinned);
 }
+updateModeUI();
 updatePinUI();
 
+function setToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg || '';
+  if (msg) setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 4500);
+}
 function esc(s) {
   return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
@@ -252,6 +339,15 @@ async function apiGet(path) {
   const sep = path.includes('?') ? '&' : '?';
   const r = await fetch(path + sep + 'token=' + encodeURIComponent(TOKEN));
   if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+async function apiPost(path, body) {
+  const sep = path.includes('?') ? '&' : '?';
+  const r = await fetch(path + sep + 'token=' + encodeURIComponent(TOKEN), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
   return r.json();
 }
 
@@ -310,6 +406,47 @@ async function loadTranscript(force = false) {
   }
 }
 
+async function doSend() {
+  const inp = document.getElementById('msgInput');
+  const btn = document.getElementById('sendBtn');
+  const text = inp.value.trim();
+  if (!text) return;
+  btn.disabled = true;
+  btn.textContent = L.sending;
+  try {
+    const res = await apiPost('/api/send', {
+      message: text,
+      sourceConversationId: currentConv,
+      mode: sendMode,
+      model: document.getElementById('modelSel').value,
+    });
+    if (res.ok && res.conversationId) {
+      inp.value = '';
+      currentConv = res.conversationId;
+      lastSteps = -1;
+      setToast(L.sentOk);
+      await loadConvs();
+      await loadTranscript(true);
+    } else {
+      setToast('✗ ' + (res.error || 'Failed'));
+    }
+  } catch (err) {
+    setToast('✗ ' + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = L.send;
+  }
+}
+
+document.getElementById('modeContinue').addEventListener('click', () => { sendMode = 'continue'; updateModeUI(); });
+document.getElementById('modeNew').addEventListener('click', () => { sendMode = 'new'; updateModeUI(); });
+document.getElementById('sendBtn').addEventListener('click', doSend);
+document.getElementById('msgInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+    e.preventDefault();
+    doSend();
+  }
+});
 document.getElementById('convSelect').addEventListener('change', (e) => {
   currentConv = e.target.value;
   lastSteps = -1;
@@ -321,14 +458,13 @@ document.getElementById('pinBtn').addEventListener('click', () => {
   updatePinUI();
   if (hasNative) window.webkit.messageHandlers.tabdeckNative.postMessage({ action: 'setAlwaysOnTop', value: pinned });
 });
+document.getElementById('remoteBtn').addEventListener('click', async () => {
+  const res = await apiPost('/api/open-remote', { conversationId: currentConv, remoteControlUrl: REMOTE_BASE });
+  if (res.ok) setToast(L.remoteHint);
+  else setToast('✗ ' + (res.error || 'Failed'));
+});
 document.getElementById('dockBtn').addEventListener('click', async () => {
-  try {
-    await fetch('/api/dock?token=' + encodeURIComponent(TOKEN), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ conversationId: currentConv }),
-    });
-  } catch {}
+  try { await apiPost('/api/dock', { conversationId: currentConv }); } catch {}
   if (hasNative) window.webkit.messageHandlers.tabdeckNative.postMessage({ action: 'close' });
   else window.close();
 });
@@ -339,7 +475,7 @@ document.getElementById('titlebar').addEventListener('mousedown', (e) => {
 
 loadConvs();
 loadTranscript(true);
-setInterval(() => { loadConvs(); loadTranscript(false); }, 3000);
+setInterval(() => { loadConvs(); loadTranscript(false); }, 2500);
 </script>
 </body>
 </html>
@@ -347,7 +483,7 @@ setInterval(() => { loadConvs(); loadTranscript(false); }, 3000);
 
 
 class DesktopBridge:
-    """Manages local authenticated loopback server and native detached OS windows."""
+    """Manages local authenticated loopback server and native/Remote Control detached windows."""
 
     def __init__(self, data_dir: Path) -> None:
         self.data_dir = data_dir
@@ -380,6 +516,15 @@ class DesktopBridge:
                     self.end_headers()
                     self.wfile.write(body)
 
+                def _read_json(self) -> Dict[str, Any]:
+                    length = int(self.headers.get("Content-Length") or 0)
+                    raw = self.rfile.read(min(length, 262144)).decode("utf-8", errors="replace")
+                    try:
+                        obj = json.loads(raw) if raw.strip() else {}
+                        return obj if isinstance(obj, dict) else {}
+                    except Exception:
+                        return {}
+
                 def do_GET(self) -> None:
                     parsed = urllib.parse.urlparse(self.path)
                     query = urllib.parse.parse_qs(parsed.query)
@@ -409,13 +554,9 @@ class DesktopBridge:
                     if not self._check_auth(query):
                         self._send(403, b"Forbidden", "text/plain; charset=utf-8")
                         return
+                    body = self._read_json()
+
                     if parsed.path == "/api/dock":
-                        length = int(self.headers.get("Content-Length") or 0)
-                        raw = self.rfile.read(min(length, 65536)).decode("utf-8", errors="replace")
-                        try:
-                            body = json.loads(raw) if raw.strip() else {}
-                        except Exception:
-                            body = {}
                         cid = str(body.get("conversationId") or "").strip()
                         if cid:
                             with bridge._lock:
@@ -423,6 +564,26 @@ class DesktopBridge:
                                     bridge._pending_docks.append(cid)
                         self._send(200, b'{"ok":true}', "application/json")
                         return
+
+                    if parsed.path == "/api/send":
+                        res = store.send_message_via_official_api(
+                            bridge.data_dir,
+                            message=str(body.get("message") or ""),
+                            source_conv_id=str(body.get("sourceConversationId") or ""),
+                            mode=str(body.get("mode") or "continue"),
+                            model=str(body.get("model") or "flash"),
+                        )
+                        self._send(200, json.dumps(res, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
+                        return
+
+                    if parsed.path == "/api/open-remote":
+                        cid = str(body.get("conversationId") or "").strip()
+                        layout = store.load_layout(bridge.data_dir, [])
+                        remote_base = str(body.get("remoteControlUrl") or layout.get("remoteControlUrl") or "")
+                        res = bridge.open_remote_window(cid, remote_base, as_chrome_tab=False)
+                        self._send(200, json.dumps(res, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")
+                        return
+
                     self._send(404, b"Not Found", "text/plain; charset=utf-8")
 
             srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
@@ -465,7 +626,7 @@ class DesktopBridge:
             return bin_path
         return None
 
-    def _find_chromium_app_cmd(self, url: str, width: int, height: int) -> Optional[List[str]]:
+    def _find_chromium_executable(self) -> Optional[str]:
         sys_name = platform.system().lower()
         candidates: List[str] = []
         if sys_name == "darwin":
@@ -483,8 +644,46 @@ class DesktopBridge:
         for cand in candidates:
             exe = cand if os.path.isabs(cand) and os.path.isfile(cand) else shutil.which(cand)
             if exe:
-                return [exe, f"--app={url}", f"--window-size={width},{height}"]
+                return exe
         return None
+
+    def _launch_detached(self, cmd: List[str]) -> None:
+        kwargs: Dict[str, Any] = {
+            "stdin": subprocess.DEVNULL,
+            "stdout": subprocess.DEVNULL,
+            "stderr": subprocess.DEVNULL,
+        }
+        if platform.system().lower() != "windows":
+            kwargs["start_new_session"] = True
+        subprocess.Popen(cmd, **kwargs)
+
+    def open_remote_window(
+        self,
+        conv_id: str,
+        remote_base_url: str = "",
+        as_chrome_tab: bool = False,
+        width: int = 640,
+        height: int = 780,
+    ) -> Dict[str, Any]:
+        """Open the official Antigravity Remote Control UI for a conversation (full send + approvals)."""
+        url = store.build_remote_conversation_url(remote_base_url, conv_id)
+        if os.environ.get("TABDECK_DRY_RUN") == "1":
+            return {"ok": True, "mode": "remote_tab" if as_chrome_tab else "remote_app", "url": url}
+
+        exe = self._find_chromium_executable()
+        if exe:
+            if as_chrome_tab:
+                self._launch_detached([exe, url])
+                return {"ok": True, "mode": "remote_tab", "url": url}
+            self._launch_detached([exe, f"--app={url}", f"--window-size={width},{height}"])
+            return {"ok": True, "mode": "remote_app", "url": url}
+
+        opener = shutil.which("open") or shutil.which("xdg-open")
+        if opener:
+            self._launch_detached([opener, url])
+            return {"ok": True, "mode": "default_browser", "url": url}
+
+        return {"ok": False, "error": "No supported browser found.", "url": url}
 
     def open_os_window(
         self,
@@ -495,8 +694,23 @@ class DesktopBridge:
         lang: str = "zh",
         always_on_top: bool = False,
         width: int = 580,
-        height: int = 720,
+        height: int = 740,
+        detach_mode: str = "auto",
+        remote_base_url: str = "",
     ) -> Dict[str, Any]:
+        """Open an independent OS desktop window according to detach_mode:
+        - auto: Remote Control interactive Chrome --app window if remote_base_url configured, else native window.
+        - remote_app: Official Remote Control frameless Chrome --app desktop window.
+        - remote_tab: Official Remote Control in a regular Chrome tab.
+        - native: Native macOS NSWindow + WKWebView (with Always-on-Top + bottom send/continue composer).
+        """
+        norm_remote = store.normalize_remote_control_base(remote_base_url)
+
+        if detach_mode == "remote_tab":
+            return self.open_remote_window(conv_id, norm_remote, as_chrome_tab=True, width=width, height=height)
+        if detach_mode == "remote_app" or (detach_mode == "auto" and norm_remote.startswith("https://antigravity.google.com/r/")):
+            return self.open_remote_window(conv_id, norm_remote, as_chrome_tab=False, width=max(width, 620), height=max(height, 760))
+
         port = self.ensure_server()
         q = urllib.parse.urlencode(
             {
@@ -506,6 +720,7 @@ class DesktopBridge:
                 "theme": theme,
                 "lang": lang,
                 "pinned": "1" if always_on_top else "0",
+                "remote": norm_remote,
             }
         )
         url = f"http://127.0.0.1:{port}/window?{q}"
@@ -513,41 +728,21 @@ class DesktopBridge:
         if os.environ.get("TABDECK_DRY_RUN") == "1":
             return {"ok": True, "mode": "dry_run", "url": url}
 
-        # 1. Native macOS NSWindow + WKWebView (true standalone desktop window with Always-on-Top)
         native_bin = self.ensure_macos_window_binary()
         if native_bin:
-            subprocess.Popen(
-                [str(native_bin), url, title or "TabDeck", str(width), str(height), "1" if always_on_top else "0"],
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                start_new_session=True,
+            self._launch_detached(
+                [str(native_bin), url, title or "TabDeck", str(width), str(height), "1" if always_on_top else "0"]
             )
             return {"ok": True, "mode": "native_macos_window", "url": url}
 
-        # 2. Cross-platform frameless Chromium/Edge --app window fallback
-        app_cmd = self._find_chromium_app_cmd(url, width, height)
-        if app_cmd:
-            kwargs: Dict[str, Any] = {
-                "stdin": subprocess.DEVNULL,
-                "stdout": subprocess.DEVNULL,
-                "stderr": subprocess.DEVNULL,
-            }
-            if platform.system().lower() != "windows":
-                kwargs["start_new_session"] = True
-            subprocess.Popen(app_cmd, **kwargs)
+        exe = self._find_chromium_executable()
+        if exe:
+            self._launch_detached([exe, f"--app={url}", f"--window-size={width},{height}"])
             return {"ok": True, "mode": "chromium_app_window", "url": url}
 
-        # 3. OS default browser fallback
         opener = shutil.which("open") or shutil.which("xdg-open")
         if opener:
-            subprocess.Popen(
-                [opener, url],
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                start_new_session=True,
-            )
+            self._launch_detached([opener, url])
             return {"ok": True, "mode": "default_browser", "url": url}
 
         return {"ok": False, "error": "No native window host or browser available.", "url": url}
