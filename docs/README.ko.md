@@ -20,6 +20,10 @@
   <strong>한국어</strong>
 </p>
 
+<p align="center">
+  <a href="https://guogxy.github.io/antigravity-tabdeck/?lang=ko"><strong>🌐 9개 언어 즉시 전환 공식 웹사이트 &amp; 실시간 레이아웃 미리보기 →</strong></a>
+</p>
+
 ---
 
 ## 주요 기능

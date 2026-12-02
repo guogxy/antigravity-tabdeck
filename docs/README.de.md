@@ -20,6 +20,10 @@
   <a href="README.ko.md">한국어</a>
 </p>
 
+<p align="center">
+  <a href="https://guogxy.github.io/antigravity-tabdeck/?lang=de"><strong>🌐 Interaktive 9-Sprachen-Website &amp; Live-Vorschau →</strong></a>
+</p>
+
 ---
 
 ## Überblick

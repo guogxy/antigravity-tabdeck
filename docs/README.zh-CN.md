@@ -20,6 +20,10 @@
   <a href="README.ko.md">한국어</a>
 </p>
 
+<p align="center">
+  <a href="https://guogxy.github.io/antigravity-tabdeck/?lang=zh"><strong>🌐 交互式 9 语种官网 &amp; 分屏布局在线体验（一键无刷新切换语言）→</strong></a>
+</p>
+
 ---
 
 ## 为什么做 TabDeck？
