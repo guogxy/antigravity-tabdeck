@@ -74,7 +74,8 @@ git clone https://github.com/guogxy/antigravity-tabdeck.git ~/.gemini/config/plu
 3. **Drag & drop gestures**:
    - **Split**: Drag any tab (or sidebar conversation) to the **left, right, top, or bottom edge** of any pane.
    - **Merge**: Drag any tab onto another pane's **tab strip** or **center area**.
-   - **Pop out / Dock**: Right-click any tab or conversation (or click `↗`) to pop out a floating window; click `↙ Dock` or drag its title bar back to a tab strip to merge it back.
+   - **Detach outside Antigravity (True OS Desktop Window)**: Drag any tab **past the outer edge of the Antigravity window**, click **`⧉`**, or right-click → **Detach OS Desktop Window**. Opens a real standalone native macOS window (or frameless Chromium `--app` window on Linux/Windows) that you can drag onto any monitor, pin **Always on Top (`📌`)**, and click **`↙ Dock Back`** to snap back into TabDeck's tab bar!
+   - **Inline Pop-out**: Click `↗` to open a quick floating overlay inside the workspace.
    - **Resize**: Drag the divider bar between panes to customize widths/heights (layout persists automatically in `$PLUGIN_DATA/layout.json`).
 
 > **Note on Antigravity API scope**: TabDeck uses Antigravity's official `ConversationService` and local transcripts to monitor multiple conversations live, start new conversations, and manage metadata. Because `ConversationService` does not currently expose a public RPC to append follow-up replies to an already-existing conversation, please send follow-ups to older chats in Antigravity's native chat view.

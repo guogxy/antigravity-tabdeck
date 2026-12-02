@@ -65,6 +65,7 @@ const state = {
   search: '',
   filter: 'all', // all | running | starred | pinned
   dragPayload: null, // { convId, fromPaneId, fromFloatId }
+  dragDroppedInside: false,
   dropHover: null,   // { paneId, zone }
   ctxMenu: null,     // { x, y, convId, paneId, floatId }
   showNewModal: false,
@@ -194,11 +195,49 @@ async function refreshAll(silent = false) {
         state.detectedTheme = data.detectedTheme;
         applyAdaptiveSkin();
       }
-      if (!silent) render();
+      if (Array.isArray(data.pendingDockIds) && data.pendingDockIds.length > 0) {
+        for (const cid of data.pendingDockIds) {
+          const opened = openTabInPane(state.layout.root, state.layout.activePaneId, cid);
+          state.layout.root = opened.root;
+          state.layout.activePaneId = opened.activePaneId;
+        }
+        scheduleSaveLayout();
+        render();
+      } else if (!silent) {
+        render();
+      }
       loadVisibleTranscripts(true);
     }
   } catch {
     // Ignore transient poll errors
+  }
+}
+
+async function detachToOsWindow(convId, fromPaneId = null) {
+  if (!convId) return;
+  const skin = document.documentElement.getAttribute('data-skin') || 'crystal';
+  const theme = document.documentElement.getAttribute('data-theme') || 'light';
+  const res = await callServer('app_open_os_window', {
+    conversationId: convId,
+    title: convTitle(convId),
+    skin,
+    theme,
+    lang: lang(),
+    alwaysOnTop: false,
+    width: 580,
+    height: 720,
+  }).catch(() => ({ ok: false }));
+
+  if (res?.ok && fromPaneId) {
+    const panes = listPanes(state.layout.root);
+    const src = findPane(state.layout.root, fromPaneId);
+    if (src && (src.tabs.length > 1 || panes.length > 1)) {
+      const closed = closeTabInPane(state.layout.root, fromPaneId, convId);
+      state.layout.root = closed.root;
+      state.layout.activePaneId = closed.activePaneId;
+      scheduleSaveLayout();
+      render();
+    }
   }
 }
 
@@ -366,6 +405,7 @@ function renderPaneNode(pane, L) {
           ${msgCount}
         </div>
         <div class="pane-actions">
+          <button class="tiny-btn" type="button" data-oswin-conv="${escapeHtml(activeId)}" data-pane-id="${escapeHtml(pane.id)}" title="${escapeHtml(t(L, 'popOutDesktop'))}">⧉</button>
           <button class="tiny-btn" type="button" data-pane-split-right="${escapeHtml(pane.id)}" data-conv-id="${escapeHtml(activeId)}" title="${escapeHtml(t(L, 'splitRightBtn'))}">◫</button>
           <button class="tiny-btn" type="button" data-pane-split-down="${escapeHtml(pane.id)}" data-conv-id="${escapeHtml(activeId)}" title="${escapeHtml(t(L, 'splitDownBtn'))}">⬓</button>
           <button class="tiny-btn" type="button" data-popout-conv="${escapeHtml(activeId)}" data-pane-id="${escapeHtml(pane.id)}" title="${escapeHtml(t(L, 'popOut'))}">↗</button>
@@ -445,6 +485,7 @@ function renderDrawer(L) {
         <div class="conv-meta">
           <span>${escapeHtml(c.projectName || 'Global')}</span>
           <span class="conv-quick">
+            <button class="mini-act" type="button" data-oswin-conv="${escapeHtml(c.id)}" title="${escapeHtml(t(L, 'popOutDesktop'))}">⧉</button>
             <button class="mini-act" type="button" data-drawer-split="${escapeHtml(c.id)}" title="${escapeHtml(t(L, 'openSplit'))}">◫</button>
             <button class="mini-act" type="button" data-popout-conv="${escapeHtml(c.id)}" title="${escapeHtml(t(L, 'popOut'))}">↗</button>
           </span>
@@ -500,7 +541,8 @@ function renderContextMenu(L) {
   const c = state.convMap.get(m.convId);
   const pinned = Boolean(c?.pinned);
   const starred = Boolean(c?.starred);
-  return `<div class="ctx-menu" style="left:${Math.min(m.x, window.innerWidth - 200)}px;top:${Math.min(m.y, window.innerHeight - 280)}px">
+  return `<div class="ctx-menu" style="left:${Math.min(m.x, window.innerWidth - 220)}px;top:${Math.min(m.y, window.innerHeight - 310)}px">
+    <button class="ctx-item" data-ctx="os-window">⧉ ${escapeHtml(t(L, 'popOutDesktop'))}</button>
     <button class="ctx-item" data-ctx="split-right">◫ ${escapeHtml(t(L, 'splitRightBtn'))}</button>
     <button class="ctx-item" data-ctx="split-down">⬓ ${escapeHtml(t(L, 'splitDownBtn'))}</button>
     <button class="ctx-item" data-ctx="popout">↗ ${escapeHtml(t(L, 'popOut'))}</button>
@@ -722,38 +764,66 @@ function bindEvents() {
     }
   });
 
-  // Tab drag start
+  // Tab drag start & drag-out-of-window auto-detach (just like Chrome!)
   rootEl.querySelectorAll('[data-tab-conv]').forEach((el) => {
     el.addEventListener('dragstart', (e) => {
       const convId = el.dataset.tabConv;
       const fromPaneId = el.dataset.paneId || null;
       const fromFloatId = el.dataset.fromFloat || null;
       state.dragPayload = { convId, fromPaneId, fromFloatId };
+      state.dragDroppedInside = false;
       e.dataTransfer?.setData('text/plain', convId);
       if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
     });
-    el.addEventListener('dragend', () => {
+    el.addEventListener('dragend', (e) => {
+      const drag = state.dragPayload;
+      const droppedInside = state.dragDroppedInside;
       state.dragPayload = null;
+      state.dragDroppedInside = false;
       if (state.dropHover) {
         state.dropHover = null;
         render();
       }
+      if (!droppedInside && drag?.convId) {
+        const outside =
+          e.clientX <= 4 ||
+          e.clientY <= 4 ||
+          e.clientX >= window.innerWidth - 4 ||
+          e.clientY >= window.innerHeight - 4;
+        if (outside) {
+          detachToOsWindow(drag.convId, drag.fromPaneId);
+        }
+      }
     });
   });
 
-  // Drawer conversation drag start
+  // Drawer conversation drag start & drag-out-of-window auto-detach
   rootEl.querySelectorAll('[data-drawer-conv]').forEach((el) => {
     el.addEventListener('dragstart', (e) => {
       const convId = el.dataset.drawerConv;
       state.dragPayload = { convId, fromPaneId: null, fromFloatId: null };
+      state.dragDroppedInside = false;
       e.dataTransfer?.setData('text/plain', convId);
       if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copyMove';
     });
-    el.addEventListener('dragend', () => {
+    el.addEventListener('dragend', (e) => {
+      const drag = state.dragPayload;
+      const droppedInside = state.dragDroppedInside;
       state.dragPayload = null;
+      state.dragDroppedInside = false;
       if (state.dropHover) {
         state.dropHover = null;
         render();
+      }
+      if (!droppedInside && drag?.convId) {
+        const outside =
+          e.clientX <= 4 ||
+          e.clientY <= 4 ||
+          e.clientX >= window.innerWidth - 4 ||
+          e.clientY >= window.innerHeight - 4;
+        if (outside) {
+          detachToOsWindow(drag.convId, null);
+        }
       }
     });
   });
@@ -777,6 +847,7 @@ function bindEvents() {
       e.preventDefault();
       strip.classList.remove('drop-hover');
       const drag = state.dragPayload;
+      state.dragDroppedInside = true;
       state.dragPayload = null;
       state.dropHover = null;
       if (!drag?.convId) return;
@@ -810,6 +881,7 @@ function bindEvents() {
       e.preventDefault();
       const drag = state.dragPayload;
       const zone = computeDropZone(zoneEl.getBoundingClientRect(), e.clientX, e.clientY);
+      state.dragDroppedInside = true;
       state.dragPayload = null;
       state.dropHover = null;
       if (!drag?.convId) return;
@@ -950,7 +1022,9 @@ document.addEventListener('click', async (e) => {
     const action = ctxItem.dataset.ctx;
     const { convId, paneId } = state.ctxMenu;
     state.ctxMenu = null;
-    if (action === 'split-right') {
+    if (action === 'os-window') {
+      detachToOsWindow(convId, paneId);
+    } else if (action === 'split-right') {
       const res = splitPaneWithTab(state.layout.root, paneId, convId, paneId || state.layout.activePaneId, 'right');
       state.layout.root = res.root;
       state.layout.activePaneId = res.activePaneId;
@@ -1052,6 +1126,14 @@ document.addEventListener('click', async (e) => {
     scheduleSaveLayout();
     render();
     fetchTranscript(tabEl.dataset.tabConv, false);
+    return;
+  }
+
+  // Detach to independent OS Desktop Window button
+  const osWinBtn = target.closest('[data-oswin-conv]');
+  if (osWinBtn) {
+    e.stopPropagation();
+    detachToOsWindow(osWinBtn.dataset.oswinConv, osWinBtn.dataset.paneId || null);
     return;
   }
 

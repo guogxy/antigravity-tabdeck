@@ -170,6 +170,47 @@ class TestMcpServerStdioProtocol(unittest.TestCase):
             self.assertEqual(saved["lsAddress"], "localhost:59999")
             self.assertEqual(saved["csrfToken"], "test-csrf-token-123")
 
+    def test_desktop_bridge_auth_and_dock_roundtrip(self) -> None:
+        import urllib.error
+        import urllib.request
+        from desktop_bridge import DesktopBridge
+
+        with tempfile.TemporaryDirectory() as tmp:
+            os.environ["TABDECK_DRY_RUN"] = "1"
+            try:
+                bridge = DesktopBridge(Path(tmp))
+                res = bridge.open_os_window("conv-abc", title="Test Window")
+                self.assertTrue(res["ok"])
+                self.assertEqual(res["mode"], "dry_run")
+                url = res["url"]
+
+                # Unauthorized request must be rejected (403)
+                no_tok_url = url.split("?")[0]
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    urllib.request.urlopen(no_tok_url, timeout=3)
+                self.assertEqual(ctx.exception.code, 403)
+
+                # Authorized window HTML must load cleanly
+                with urllib.request.urlopen(url, timeout=3) as resp:
+                    self.assertEqual(resp.status, 200)
+                    html = resp.read().decode("utf-8")
+                    self.assertIn("TabDeck", html)
+
+                # Dock back API queues convId cleanly
+                port = bridge.ensure_server()
+                req = urllib.request.Request(
+                    f"http://127.0.0.1:{port}/api/dock?token={bridge.token}",
+                    data=json.dumps({"conversationId": "conv-abc"}).encode("utf-8"),
+                    method="POST",
+                    headers={"Content-Type": "application/json"},
+                )
+                with urllib.request.urlopen(req, timeout=3) as resp:
+                    self.assertEqual(resp.status, 200)
+                self.assertEqual(bridge.drain_pending_docks(), ["conv-abc"])
+                self.assertEqual(bridge.drain_pending_docks(), [])
+            finally:
+                os.environ.pop("TABDECK_DRY_RUN", None)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

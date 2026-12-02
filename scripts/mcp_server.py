@@ -23,10 +23,20 @@ if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
 import tabdeck_store as store  # noqa: E402
+from desktop_bridge import DesktopBridge  # noqa: E402
 
 APP_URI = "ui://tabdeck/app.html"
 SERVER_NAME = "tabdeck"
-SERVER_VERSION = "1.0.0"
+SERVER_VERSION = "1.1.0"
+
+_BRIDGE: Optional[DesktopBridge] = None
+
+
+def get_bridge(data_dir: Path) -> DesktopBridge:
+    global _BRIDGE
+    if _BRIDGE is None:
+        _BRIDGE = DesktopBridge(data_dir)
+    return _BRIDGE
 
 TOOL_DEFINITIONS: List[Dict[str, Any]] = [
     {
@@ -125,6 +135,29 @@ TOOL_DEFINITIONS: List[Dict[str, Any]] = [
         },
         "_meta": {"ui": {"visibility": ["app"]}},
     },
+    {
+        "name": "app_open_os_window",
+        "title": "Detach conversation into OS desktop window",
+        "description": (
+            "Internal app tool: spawns an independent standalone OS desktop window outside "
+            "Antigravity's bounds for a conversation (draggable across monitors, always-on-top toggle)."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "required": ["conversationId"],
+            "properties": {
+                "conversationId": {"type": "string"},
+                "title": {"type": "string"},
+                "skin": {"type": "string"},
+                "theme": {"type": "string"},
+                "lang": {"type": "string"},
+                "alwaysOnTop": {"type": "boolean"},
+                "width": {"type": "integer"},
+                "height": {"type": "integer"},
+            },
+        },
+        "_meta": {"ui": {"visibility": ["app"]}},
+    },
 ]
 
 
@@ -157,6 +190,8 @@ def handle_tool_call(name: str, args: Dict[str, Any], data_dir: Path) -> Dict[st
         layout = store.load_layout(data_dir, conv_data["conversations"])
         theme = store.detect_beautification_theme()
         focus_id = str(args.get("focusConversationId") or "").strip()
+        bridge = get_bridge(data_dir)
+        pending_docks = bridge.drain_pending_docks()
         structured = {
             "conversations": conv_data["conversations"],
             "projects": conv_data["projects"],
@@ -165,6 +200,8 @@ def handle_tool_call(name: str, args: Dict[str, Any], data_dir: Path) -> Dict[st
             "layout": layout,
             "detectedTheme": theme,
             "focusConversationId": focus_id or None,
+            "pendingDockIds": pending_docks,
+            "osWindowSupported": True,
         }
         running = sum(1 for c in conv_data["conversations"] if c.get("runState") == "RUN_STATE_RUNNING")
         summary = (
@@ -213,6 +250,27 @@ def handle_tool_call(name: str, args: Dict[str, Any], data_dir: Path) -> Dict[st
         res = store.update_conversation(data_dir, cid, ann)
         return make_tool_result(
             "Conversation updated" if res.get("ok") else str(res.get("error", "Failed")),
+            res,
+            is_error=not res.get("ok", False),
+        )
+
+    if name == "app_open_os_window":
+        cid = str(args.get("conversationId") or "").strip()
+        if not cid:
+            return make_tool_result("Missing conversationId", {"ok": False}, is_error=True)
+        bridge = get_bridge(data_dir)
+        res = bridge.open_os_window(
+            conv_id=cid,
+            title=str(args.get("title") or "TabDeck"),
+            skin=str(args.get("skin") or "crystal"),
+            theme=str(args.get("theme") or "light"),
+            lang=str(args.get("lang") or "zh"),
+            always_on_top=bool(args.get("alwaysOnTop", False)),
+            width=int(args.get("width") or 580),
+            height=int(args.get("height") or 720),
+        )
+        return make_tool_result(
+            f"Opened detached OS window ({res.get('mode', 'unknown')})" if res.get("ok") else str(res.get("error", "Failed")),
             res,
             is_error=not res.get("ok", False),
         )

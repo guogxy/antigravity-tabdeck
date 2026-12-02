@@ -38,7 +38,14 @@ else
 fi
 
 chmod +x "${PLUGIN_DIR}/scripts/mcp_server.py" \
-         "${PLUGIN_DIR}/scripts/sync_ls_env.py"
+         "${PLUGIN_DIR}/scripts/sync_ls_env.py" \
+         "${PLUGIN_DIR}/scripts/desktop_bridge.py"
+
+# Pre-compile native macOS standalone desktop window binary if swiftc is available
+if [ "$(uname -s)" = "Darwin" ] && command -v swiftc >/dev/null 2>&1; then
+  echo "==> Pre-compiling native macOS detached window host (TabDeckWindow)..."
+  python3 -c "import sys; sys.path.insert(0, '${PLUGIN_DIR}/scripts'); from pathlib import Path; from desktop_bridge import DesktopBridge; b = DesktopBridge(Path.home()/'.gemini'/'antigravity'/'plugin_data'/'tabdeck'); p = b.ensure_macos_window_binary(); print('✓ Native window host ready:', p)" || true
+fi
 
 echo ""
 echo "✓ TabDeck installed successfully!"
