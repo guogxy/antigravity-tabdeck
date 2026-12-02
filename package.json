@@ -1,0 +1,14 @@
+{
+  "name": "antigravity-tabdeck",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Chrome-style multi-conversation tab & drag-to-split/merge MCP App plugin for Google Antigravity",
+  "scripts": {
+    "build": "node scripts/build_ui.mjs"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/ext-apps": "^1.0.1",
+    "esbuild": "^0.25.0"
+  }
+}

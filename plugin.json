@@ -1,0 +1,29 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "tabdeck",
+  "displayName": "TabDeck",
+  "version": "1.0.0",
+  "description": "Chrome-style multi-conversation tab bar, drag-to-split/merge panes, and detachable floating chat windows with adaptive theme plugin support and 9 languages.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Open the TabDeck Chrome-style multi-conversation workspace",
+    "Show multiple conversations side by side in TabDeck",
+    "Switch TabDeck between Chrome Tabs mode and Classic Detachable mode"
+  ],
+  "author": {
+    "name": "guogxy",
+    "url": "https://github.com/guogxy"
+  },
+  "homepage": "https://github.com/guogxy/antigravity-tabdeck",
+  "repository": "https://github.com/guogxy/antigravity-tabdeck",
+  "license": "MIT",
+  "keywords": [
+    "tabs",
+    "split-view",
+    "multi-conversation",
+    "chrome",
+    "workspace",
+    "mcp-app",
+    "multilingual"
+  ]
+}
