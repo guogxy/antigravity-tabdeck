@@ -1,162 +1,279 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>TabDeck — Chrome-Style Multi-Conversation Tabs for Antigravity</title>
-<meta name="description" content="Chrome-style multi-conversation tabs, drag-to-split/merge panes, and interactive detached desktop windows for Google Antigravity." />
+<title>TabDeck: Multi-Conversation Tabs for Antigravity</title>
+<meta name="description" content="Chrome-style multi-conversation tabs, drag-to-split and merge panes, and detached desktop windows for Google Antigravity." />
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
 <style>
+/* Hallmark · theme: cobalt · genre: modern-minimal · posture: restrained · hero: split · copy: 9-lang */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R5 V5 · weakest: V, architectural cobalt paper grid + keycaps + live workspace matrix */
 :root {
-  --bg-glow: radial-gradient(circle at 18% 12%, rgba(59, 130, 246, 0.24), transparent 44%),
-             radial-gradient(circle at 84% 18%, rgba(6, 182, 212, 0.22), transparent 46%),
-             linear-gradient(160deg, #070b16 0%, #0d1428 55%, #091221 100%);
-  --surface: rgba(15, 23, 42, 0.80);
-  --surface-alt: rgba(30, 41, 59, 0.60);
-  --text: #f8fafc;
-  --muted: #cbd5e1;
-  --subtle: #94a3b8;
-  --border: rgba(148, 163, 184, 0.2);
-  --accent: #6366f1;
-  --cyan: #22d3ee;
-  --accent-soft: rgba(99, 102, 241, 0.18);
-  --shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+  --color-paper: oklch(98.5% 0.005 250);
+  --color-paper-2: oklch(95.8% 0.008 252);
+  --color-paper-3: oklch(92.6% 0.011 252);
+  --color-ink: oklch(20.5% 0.024 260);
+  --color-ink-2: oklch(36% 0.020 260);
+  --color-muted: oklch(50% 0.017 258);
+  --color-rule: oklch(89% 0.010 252);
+  --color-rule-2: oklch(80% 0.014 254);
+  --color-accent: oklch(50% 0.185 258);
+  --color-accent-hover: oklch(45% 0.19 258);
+  --color-accent-ink: oklch(98.5% 0.005 250);
+  --color-accent-edge: oklch(38% 0.155 260);
+  --color-accent-wash: oklch(94.5% 0.025 256);
+  --color-focus: oklch(52% 0.19 258);
+  --color-console: oklch(20% 0.022 260);
+  --color-console-ink: oklch(93% 0.010 250);
+  --color-console-edge: oklch(30% 0.022 260);
+  --shadow-key: 0 3px 0 0 var(--color-rule-2);
+  --shadow-key-accent: 0 3px 0 0 var(--color-accent-edge);
+  --shadow-key-press: inset 0 1px 2px var(--color-rule-2);
+  --font-display: "SF Pro Display", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  --font-body: "SF Pro Text", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --space-2xs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 40px;
+  --space-2xl: 64px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --dur-micro: 120ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: light;
 }
-[data-theme="light"] {
-  --bg-glow: radial-gradient(circle at 16% 10%, rgba(165, 243, 252, 0.42), transparent 45%),
-             radial-gradient(circle at 84% 14%, rgba(196, 181, 253, 0.34), transparent 48%),
-             linear-gradient(160deg, #f6f9ff 0%, #f8faff 55%, #eef4fc 100%);
-  --surface: rgba(255, 255, 255, 0.86);
-  --surface-alt: rgba(241, 245, 255, 0.84);
-  --text: #0f172a;
-  --muted: #334155;
-  --subtle: #64748b;
-  --border: rgba(99, 102, 241, 0.16);
-  --accent: #4f46e5;
-  --cyan: #0891b2;
-  --accent-soft: rgba(79, 70, 229, 0.11);
-  --shadow: 0 18px 46px rgba(79, 70, 229, 0.10);
+
+[data-theme="dark"] {
+  --color-paper: oklch(18% 0.014 258);
+  --color-paper-2: oklch(22% 0.016 258);
+  --color-paper-3: oklch(26% 0.018 258);
+  --color-ink: oklch(94.5% 0.008 250);
+  --color-ink-2: oklch(82% 0.012 252);
+  --color-muted: oklch(66% 0.016 255);
+  --color-rule: oklch(30% 0.016 258);
+  --color-rule-2: oklch(38% 0.018 258);
+  --color-accent: oklch(64% 0.165 256);
+  --color-accent-hover: oklch(69% 0.165 256);
+  --color-accent-ink: oklch(16% 0.02 258);
+  --color-accent-edge: oklch(46% 0.15 258);
+  --color-accent-wash: oklch(26% 0.045 256);
+  --color-focus: oklch(72% 0.165 256);
+  --color-console: oklch(13% 0.012 258);
+  --color-console-ink: oklch(92% 0.009 250);
+  --color-console-edge: oklch(27% 0.016 258);
+  --shadow-key: 0 3px 0 0 var(--color-rule-2);
+  --shadow-key-accent: 0 3px 0 0 var(--color-accent-edge);
+  --shadow-key-press: inset 0 1px 2px var(--color-console);
+  color-scheme: dark;
 }
-* { box-sizing: border-box; margin: 0; padding: 0; }
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html {
+  overflow-x: clip;
+  scroll-behavior: smooth;
+  scrollbar-color: var(--color-rule-2) var(--color-paper);
+}
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", system-ui, sans-serif;
-  background: var(--bg-glow); background-attachment: fixed;
-  color: var(--text); min-height: 100vh; line-height: 1.6; -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+  font-family: var(--font-body);
+  font-synthesis: none;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  min-height: 100svh;
+  font-size: 16px;
+  line-height: 1.6;
+  caret-color: var(--color-accent);
+  -webkit-font-smoothing: antialiased;
 }
+::selection { background-color: var(--color-accent-wash); color: var(--color-ink); }
+:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; transition: none; }
+
 .topbar {
-  position: sticky; top: 0; z-index: 50;
-  backdrop-filter: blur(18px) saturate(160%);
-  background: var(--surface); border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 40;
+  background-color: var(--color-paper);
+  border-bottom: 1px solid var(--color-rule);
 }
 .topbar-in {
-  max-width: 1120px; margin: 0 auto; padding: 10px 20px;
-  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  max-width: 1200px; margin: 0 auto; padding: var(--space-sm) var(--space-lg);
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); flex-wrap: wrap;
 }
-.brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); font-weight: 800; font-size: 16px; }
-.brand img { width: 30px; height: 30px; border-radius: 8px; }
-.lang-bar { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.brand {
+  display: inline-flex; align-items: center; gap: var(--space-sm);
+  text-decoration: none; color: var(--color-ink); font-family: var(--font-display);
+  font-weight: 700; font-size: 17px; letter-spacing: -0.02em; white-space: nowrap;
+}
+.brand img { width: 32px; height: 32px; border-radius: var(--radius-sm); flex-shrink: 0; }
+.lang-bar { display: flex; align-items: center; gap: var(--space-2xs); flex-wrap: wrap; }
 .lang-btn {
-  border: 1px solid transparent; background: transparent; color: var(--subtle);
-  font-size: 12px; font-weight: 600; padding: 4px 8px; border-radius: 7px; cursor: pointer;
+  border: 1px solid transparent; background: transparent; color: var(--color-muted);
+  font-family: var(--font-body); font-size: 13px; font-weight: 500;
+  padding: var(--space-2xs) var(--space-xs); border-radius: var(--radius-sm); cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
 }
-.lang-btn:hover { color: var(--text); background: var(--surface-alt); }
-.lang-btn.active { color: #fff; background: linear-gradient(135deg, #3b82f6, #06b6d4); }
-.nav-tools { display: flex; align-items: center; gap: 8px; }
+.lang-btn:hover { color: var(--color-ink); background-color: var(--color-paper-2); }
+.lang-btn:active { transform: translateY(1px); }
+.lang-btn.active { color: var(--color-accent-ink); background-color: var(--color-accent); }
+.nav-tools { display: flex; align-items: center; gap: var(--space-xs); }
 .btn {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 8px 14px; border-radius: 10px; border: 1px solid var(--border);
-  background: var(--surface-alt); color: var(--text); font-size: 13px; font-weight: 600;
-  text-decoration: none; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs);
+  min-height: 36px; padding: var(--space-2xs) var(--space-sm);
+  border-radius: var(--radius-sm); border: 1px solid var(--color-rule-2);
+  background-color: var(--color-paper-2); color: var(--color-ink);
+  font-family: var(--font-body); font-size: 13px; font-weight: 600;
+  text-decoration: none; cursor: pointer; white-space: nowrap;
+  box-shadow: var(--shadow-key);
+  transition: transform var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
 }
-.btn.primary { background: linear-gradient(135deg, #3b82f6, #06b6d4); color: #fff; border-color: transparent; }
-.wrap { max-width: 1120px; margin: 0 auto; padding: 44px 20px 80px; }
-.hero { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 36px; align-items: center; margin-bottom: 52px; }
-@media (max-width: 860px) { .hero { grid-template-columns: 1fr; } }
-.eyebrow {
-  display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px;
-  background: var(--accent-soft); border: 1px solid var(--border); color: var(--cyan);
-  font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 16px;
+.btn:hover { background-color: var(--color-paper-3); transform: translateY(-1px); }
+.btn:active { transform: translateY(2px); box-shadow: var(--shadow-key-press); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.wrap { max-width: 1200px; margin: 0 auto; padding: var(--space-xl) var(--space-lg) var(--space-2xl); }
+.hero {
+  display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: var(--space-xl); align-items: center;
+  padding-bottom: var(--space-2xl); border-bottom: 1px solid var(--color-rule);
 }
-.hero h1 { font-size: clamp(32px, 4.8vw, 50px); font-weight: 850; letter-spacing: -0.03em; line-height: 1.08; margin-bottom: 14px; }
-.hero p.lead { font-size: 16.5px; color: var(--muted); margin-bottom: 22px; }
+@media (max-width: 900px) { .hero { grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); } }
+.hero h1 {
+  font-family: var(--font-display); font-size: clamp(32px, 4.4vw, 48px);
+  font-weight: 700; letter-spacing: -0.03em; line-height: 1.08;
+  margin-bottom: var(--space-md); text-wrap: balance; overflow-wrap: break-word; min-width: 0;
+}
+.hero p.lead {
+  font-size: 17px; color: var(--color-ink-2); max-width: 58ch;
+  margin-bottom: var(--space-lg); text-wrap: pretty;
+}
 .install-card {
-  background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
-  padding: 15px; box-shadow: var(--shadow);
+  background-color: var(--color-paper-2); color: var(--color-ink); border: 1px solid var(--color-rule);
+  border-radius: var(--radius-md); padding: var(--space-md);
 }
-.install-tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
+.install-tabs { display: flex; gap: var(--space-xs); margin-bottom: var(--space-sm); flex-wrap: wrap; }
 .itab {
-  border: 1px solid var(--border); background: transparent; color: var(--subtle);
-  padding: 4px 10px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer;
+  border: 1px solid var(--color-rule); background-color: var(--color-paper); color: var(--color-muted);
+  padding: var(--space-2xs) var(--space-sm); border-radius: var(--radius-sm);
+  font-family: var(--font-body); font-size: 13px; font-weight: 500; cursor: pointer;
+  transition: color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
 }
-.itab.active { background: var(--accent-soft); color: var(--text); border-color: var(--accent); }
+.itab:hover { color: var(--color-ink); border-color: var(--color-rule-2); }
+.itab.active { background-color: var(--color-accent-wash); color: var(--color-ink); border-color: var(--color-accent); }
 .cmd-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  background: #0f172a; color: #f8fafc; border: 1px solid var(--border);
-  border-radius: 10px; padding: 11px 14px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px;
-  overflow-x: auto;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm);
+  background-color: var(--color-console); color: var(--color-console-ink);
+  border: 1px solid var(--color-console-edge); border-radius: var(--radius-sm);
+  padding: var(--space-sm) var(--space-md); font-family: var(--font-mono); font-size: 13px; overflow-x: auto;
 }
 .copy-btn {
-  flex-shrink: 0; border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.1);
-  color: #fff; font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 7px; cursor: pointer;
+  flex-shrink: 0; border: 1px solid var(--color-console-edge); background-color: var(--color-paper-3);
+  color: var(--color-ink); font-family: var(--font-body); font-size: 12px; font-weight: 600;
+  padding: var(--space-2xs) var(--space-sm); border-radius: var(--radius-sm); cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
 }
+.copy-btn:hover { background-color: var(--color-accent); color: var(--color-accent-ink); border-color: var(--color-accent-edge); }
+.copy-btn:active { transform: translateY(1px); }
 
-/* Interactive Layout Demo */
+/* Interactive Workspace Matrix (clean hardware/tool stage, zero fake OS traffic lights) */
 .demo-shell {
-  background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
-  padding: 14px; box-shadow: var(--shadow); backdrop-filter: blur(16px);
+  background-color: var(--color-paper-2); border: 1px solid var(--color-rule);
+  border-radius: var(--radius-md); padding: var(--space-md);
 }
-.demo-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
-.demo-modes { display: flex; gap: 5px; flex-wrap: wrap; }
+.demo-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--space-xs); margin-bottom: var(--space-sm); flex-wrap: wrap;
+}
+.demo-modes { display: flex; gap: var(--space-xs); flex-wrap: wrap; }
 .dmode {
-  border: 1px solid var(--border); background: var(--surface-alt); color: var(--muted);
-  font-size: 11.5px; font-weight: 600; padding: 4px 9px; border-radius: 7px; cursor: pointer;
+  border: 1px solid var(--color-rule-2); background-color: var(--color-paper); color: var(--color-ink-2);
+  font-family: var(--font-body); font-size: 12px; font-weight: 600;
+  padding: var(--space-2xs) var(--space-sm); border-radius: var(--radius-sm); cursor: pointer;
+  min-height: 32px;
+  transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
 }
-.dmode.active { background: var(--accent); color: #fff; border-color: transparent; }
-.demo-stage {
-  height: 290px; display: grid; gap: 8px;
+.dmode:hover { border-color: var(--color-accent); }
+.dmode:active { transform: translateY(1px); }
+.dmode.active {
+  background-color: var(--color-accent); color: var(--color-accent-ink); border-color: var(--color-accent-edge);
 }
-.demo-stage.m-tabs { grid-template-columns: 1fr; }
-.demo-stage.m-split2 { grid-template-columns: 1fr 1fr; }
-.demo-stage.m-grid4 { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.demo-hint { font-size: 13px; color: var(--color-muted); font-weight: 500; }
+.demo-stage { height: 288px; display: grid; gap: var(--space-xs); }
+.demo-stage.m-tabs { grid-template-columns: minmax(0, 1fr); }
+.demo-stage.m-split2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.demo-stage.m-grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
 .dpane {
-  border-radius: 12px; border: 1px solid var(--border); background: var(--surface-alt);
-  display: flex; flex-direction: column; overflow: hidden;
+  border-radius: var(--radius-sm); border: 1px solid var(--color-rule);
+  background-color: var(--color-paper); display: flex; flex-direction: column; overflow: hidden;
 }
 .dtabs {
-  display: flex; gap: 4px; padding: 6px 8px 0; border-bottom: 1px solid var(--border);
-  background: rgba(15, 23, 42, 0.25); font-size: 11px;
+  display: flex; gap: var(--space-2xs); padding: var(--space-xs) var(--space-xs) 0;
+  border-bottom: 1px solid var(--color-rule); background-color: var(--color-paper-2);
+  font-size: 12px; overflow-x: auto;
 }
-.dtab { padding: 4px 9px; border-radius: 7px 7px 0 0; color: var(--subtle); }
-.dtab.on { background: var(--surface); color: var(--text); font-weight: 700; border: 1px solid var(--border); border-bottom: none; }
-.dbody { padding: 10px 12px; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 6px; }
-.dbubble { padding: 6px 9px; border-radius: 8px; background: var(--accent-soft); color: var(--text); font-size: 11.5px; }
-.dot-g { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #10b981; margin-right: 4px; }
+.dtab { padding: var(--space-2xs) var(--space-xs); color: var(--color-muted); white-space: nowrap; }
+.dtab.on {
+  background-color: var(--color-paper); color: var(--color-ink); font-weight: 600;
+  border-top: 2px solid var(--color-accent); border-left: 1px solid var(--color-rule); border-right: 1px solid var(--color-rule);
+}
+.dbody {
+  padding: var(--space-sm); font-size: 13px; color: var(--color-muted);
+  display: flex; flex-direction: column; gap: var(--space-xs);
+}
+.dbubble {
+  padding: var(--space-xs) var(--space-sm); border-radius: var(--radius-sm);
+  background-color: var(--color-accent-wash); color: var(--color-ink); font-size: 13px;
+}
 
-.section { margin-top: 52px; }
-.section h2 { font-size: 25px; font-weight: 800; margin-bottom: 16px; }
-.grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
-.card {
-  background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
-  padding: 18px 20px; backdrop-filter: blur(12px);
+.section { padding-top: var(--space-2xl); }
+.section h2 {
+  font-family: var(--font-display); font-size: clamp(24px, 3vw, 34px);
+  font-weight: 700; letter-spacing: -0.025em; margin-bottom: var(--space-lg); text-wrap: balance;
 }
-.card h3 { font-size: 16px; font-weight: 750; margin-bottom: 6px; }
-.card p { font-size: 13.5px; color: var(--muted); }
+.ledger-3 {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--color-rule);
+}
+@media (max-width: 820px) { .ledger-3 { grid-template-columns: minmax(0, 1fr); } }
+.ledger-item {
+  padding: var(--space-lg) var(--space-md); border-bottom: 1px solid var(--color-rule);
+}
+.ledger-item h3 { font-family: var(--font-display); font-size: 18px; font-weight: 600; margin-bottom: var(--space-xs); }
+.ledger-item p { font-size: 14px; color: var(--color-ink-2); max-width: 48ch; text-wrap: pretty; }
+
 footer {
-  margin-top: 64px; padding-top: 22px; border-top: 1px solid var(--border);
-  display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  font-size: 13px; color: var(--subtle);
+  margin-top: var(--space-2xl); padding-top: var(--space-lg); border-top: 1px solid var(--color-rule);
+  display: flex; justify-content: space-between; align-items: center; gap: var(--space-md); flex-wrap: wrap;
+  font-size: 13px; color: var(--color-muted);
 }
-footer a { color: var(--muted); text-decoration: none; }
+.foot-meta { display: flex; gap: var(--space-md); flex-wrap: wrap; }
+.foot-links { display: flex; gap: var(--space-md); }
+footer a { color: var(--color-ink-2); text-decoration: none; }
+footer a:hover { color: var(--color-accent); text-decoration: underline; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 </style>
 </head>
 <body>
 <header class="topbar">
   <div class="topbar-in">
-    <a class="brand" href="#"><img src="assets/logo.svg" alt="TabDeck" /><span>TabDeck</span></a>
+    <a class="brand" href="#">
+      <img src="assets/logo.svg" alt="TabDeck" width="32" height="32" />
+      <span>TabDeck</span>
+    </a>
     <nav class="lang-bar" id="langBar" aria-label="Language"></nav>
     <div class="nav-tools">
-      <button class="btn" id="themeBtn" type="button">☀ / ☾</button>
-      <a class="btn" href="https://github.com/guogxy/antigravity-tabdeck" target="_blank" rel="noopener">GitHub ↗</a>
+      <button class="btn" id="themeBtn" type="button" aria-label="Toggle color theme">Theme</button>
+      <a class="btn" href="https://github.com/guogxy/antigravity-tabdeck" target="_blank" rel="noopener">GitHub</a>
     </div>
   </div>
 </header>
@@ -164,7 +281,6 @@ footer a { color: var(--muted); text-decoration: none; }
 <main class="wrap">
   <section class="hero">
     <div>
-      <div class="eyebrow" data-i18n="eyebrow"></div>
       <h1 data-i18n="heroTitle"></h1>
       <p class="lead" data-i18n="heroSub"></p>
       <div class="install-card">
@@ -187,7 +303,7 @@ footer a { color: var(--muted); text-decoration: none; }
           <button class="dmode" data-demo="split2" type="button" data-i18n="dmSplit2"></button>
           <button class="dmode" data-demo="grid4" type="button" data-i18n="dmGrid4"></button>
         </div>
-        <span style="font-size:11px;color:var(--cyan);font-weight:700" data-i18n="dmInteractive"></span>
+        <span class="demo-hint" data-i18n="dmInteractive"></span>
       </div>
       <div class="demo-stage m-tabs" id="demoStage"></div>
     </div>
@@ -195,12 +311,16 @@ footer a { color: var(--muted); text-decoration: none; }
 
   <section class="section">
     <h2 data-i18n="featTitle"></h2>
-    <div class="grid-3" id="featGrid"></div>
+    <div class="ledger-3" id="featGrid"></div>
   </section>
 
   <footer>
-    <span>TabDeck · MIT License · MCP App · Zero Runtime Dependencies</span>
-    <div style="display:flex;gap:16px">
+    <div class="foot-meta">
+      <span>TabDeck</span>
+      <span>MIT License</span>
+      <span>MCP App</span>
+    </div>
+    <div class="foot-links">
       <a href="https://github.com/guogxy/antigravity-tabdeck" target="_blank" rel="noopener">GitHub</a>
       <a href="https://github.com/guogxy/antigravity-tabdeck/issues" target="_blank" rel="noopener">Issues</a>
     </div>
@@ -221,120 +341,111 @@ const COMMANDS = {
 
 const I18N = {
   zh: {
-    eyebrow: '开源 · Antigravity MCP App 插件',
     heroTitle: '像谷歌浏览器一样管理与分屏多个 Antigravity 对话',
-    heroSub: '支持 Chrome 标签模式与经典侧栏可拆出双模式切换：拖拽拆分多窗格、拖入合并、拖出窗口外弹出独立桌面窗口（支持 Remote Control 直接发消息审批），自动适配 Obsidian Prism 等页面美化插件。',
-    tabOneLine: '一键安装（推荐）', copy: '复制', copied: '已复制 ✓',
+    heroSub: '支持 Chrome 标签与经典可拆出双模式切换。可拖拽分屏、合并标签、拖出成独立桌面窗口并直接发消息，自动适配 Obsidian Prism 等页面美化插件。',
+    tabOneLine: '一键安装（推荐）', copy: '复制', copied: '已复制',
     dmTabs: 'Chrome 标签栏', dmSplit2: '左右双对话', dmGrid4: '2×2 四对话', dmInteractive: '点击预览布局',
     featTitle: '核心亮点',
     feats: [
       ['双模式随心切换', '既可用纯 Chrome 顶栏多标签模式，也可用经典侧栏模式，拖拽或右键随时独立拆出窗口。'],
-      ['拖出 App 成为独立桌面窗口', '把标签直接拖出窗口边界即可弹出原生 macOS 独立窗（支持置顶/合并回主栏），接入 Remote Control 后还能直接发消息与点审批。'],
-      ['自动适配美化插件 & 9 国语言', '自动识别并融入 Obsidian Prism 水晶/黑曜石主题与宿主明暗皮肤，内置 9 种界面语言一键切换。']
+      ['拖出 App 成为独立桌面窗口', '把标签直接拖出窗口边界即可弹出原生 macOS 独立窗，接入 Remote Control 后还能直接发消息与点审批。'],
+      ['自动适配美化插件与 9 国语言', '自动识别并融入 Obsidian Prism 水晶与黑曜石主题及宿主明暗皮肤，内置 9 种界面语言一键切换。']
     ]
   },
   en: {
-    eyebrow: 'Open Source · Antigravity MCP App Plugin',
-    heroTitle: 'Chrome-style tabs & split-screen for Antigravity conversations',
-    heroSub: 'Switch freely between pure Chrome Tabs mode and Classic Detachable mode. Drag to split/merge multiple chats simultaneously, tear tabs out into independent OS desktop windows, and auto-adapt to Obsidian Prism & host themes.',
-    tabOneLine: 'One-Line Install', copy: 'Copy', copied: 'Copied ✓',
+    heroTitle: 'Chrome-style tabs and split-screen for Antigravity',
+    heroSub: 'Switch between full Chrome Tabs mode and Classic Detachable mode. Drag to split or merge chats, tear tabs into independent OS windows, and auto-match host themes.',
+    tabOneLine: 'One-Line Install', copy: 'Copy', copied: 'Copied',
     dmTabs: 'Chrome Tabs', dmSplit2: '2-Column Split', dmGrid4: '2×2 Grid', dmInteractive: 'Live Preview',
-    featTitle: 'Why Developers Use TabDeck',
+    featTitle: 'Built for Multi-Chat Work',
     feats: [
       ['Two Switchable Workspace Modes', 'Choose between a full-width Chrome tab bar or the familiar sidebar layout where dragging or right-clicking detaches any chat.'],
-      ['Detach Outside App & Send Messages', 'Tear tabs past the window edge into standalone OS windows with Always-on-Top, Dock Back, built-in composer, and official Remote Control messaging.'],
-      ['Adaptive Themes & 9 Languages', 'Automatically matches Light/Dark host tokens and installed beautifiers like Obsidian Prism, with 9 built-in UI languages.']
+      ['Detach Outside App and Send Messages', 'Tear tabs past the window edge into standalone OS windows with Always-on-Top, Dock Back, built-in composer, and Remote Control messaging.'],
+      ['Adaptive Themes and 9 Languages', 'Automatically matches Light and Dark host tokens and installed beautifiers like Obsidian Prism across 9 UI languages.']
     ]
   },
   fr: {
-    eyebrow: 'Open Source · Plugin MCP App Antigravity',
     heroTitle: 'Onglets façon Chrome et écran partagé pour vos chats Antigravity',
     heroSub: 'Passez du mode Onglets Chrome au mode Classique détachable. Glissez pour scinder, fusionner ou détacher en fenêtre bureau indépendante.',
-    tabOneLine: 'Installation rapide', copy: 'Copier', copied: 'Copié ✓',
+    tabOneLine: 'Installation rapide', copy: 'Copier', copied: 'Copié',
     dmTabs: 'Onglets Chrome', dmSplit2: '2 colonnes', dmGrid4: 'Grille 2×2', dmInteractive: 'Aperçu',
     featTitle: 'Points forts',
     feats: [
       ['Deux modes au choix', 'Barre d’onglets Chrome pleine largeur ou barre latérale classique avec détachement par clic droit.'],
       ['Fenêtres bureau indépendantes', 'Glissez un onglet hors de la fenêtre pour l’ouvrir dans sa propre fenêtre OS avec envoi de messages.'],
-      ['Thèmes adaptatifs & 9 langues', 'S’adapte à Obsidian Prism et au thème hôte clair/sombre en 9 langues.']
+      ['Thèmes adaptatifs et 9 langues', 'S’adapte à Obsidian Prism et au thème hôte clair ou sombre en 9 langues.']
     ]
   },
   it: {
-    eyebrow: 'Open Source · Plugin MCP App Antigravity',
     heroTitle: 'Schede stile Chrome e split-screen per le chat Antigravity',
     heroSub: 'Scegli tra modalità Schede Chrome o Classica staccabile. Trascina per dividere, unire o aprire finestre desktop indipendenti.',
-    tabOneLine: 'Installazione rapida', copy: 'Copia', copied: 'Copiato ✓',
+    tabOneLine: 'Installazione rapida', copy: 'Copia', copied: 'Copiato',
     dmTabs: 'Schede Chrome', dmSplit2: '2 colonne', dmGrid4: 'Griglia 2×2', dmInteractive: 'Anteprima',
     featTitle: 'Caratteristiche',
     feats: [
       ['Due modalità flessibili', 'Barra schede Chrome o barra laterale classica con distacco immediato tramite trascinamento o clic destro.'],
       ['Finestre desktop indipendenti', 'Trascina una scheda fuori dall’app per aprirla in una finestra OS separata con invio messaggi.'],
-      ['Temi adattivi e 9 lingue', 'Si adatta automaticamente a Obsidian Prism e ai temi chiaro/scuro in 9 lingue.']
+      ['Temi adattivi e 9 lingue', 'Si adatta automaticamente a Obsidian Prism e ai temi chiaro e scuro in 9 lingue.']
     ]
   },
   es: {
-    eyebrow: 'Open Source · Plugin MCP App Antigravity',
     heroTitle: 'Pestañas estilo Chrome y pantalla dividida para Antigravity',
     heroSub: 'Alterna entre Pestañas Chrome o modo Clásico desacoplable. Arrastra para dividir, fusionar o abrir ventanas de escritorio independientes.',
-    tabOneLine: 'Instalación rápida', copy: 'Copiar', copied: 'Copiado ✓',
+    tabOneLine: 'Instalación rápida', copy: 'Copiar', copied: 'Copiado',
     dmTabs: 'Pestañas Chrome', dmSplit2: '2 columnas', dmGrid4: 'Cuadrícula 2×2', dmInteractive: 'Vista previa',
     featTitle: 'Características',
     feats: [
       ['Dos modos intercambiables', 'Elige barra de pestañas Chrome completa o barra lateral clásica con desacoplamiento por arrastre o clic derecho.'],
       ['Ventanas independientes fuera de la app', 'Arrastra una pestaña fuera del borde para abrir una ventana del sistema con envío de mensajes.'],
-      ['Temas adaptativos y 9 idiomas', 'Detecta Obsidian Prism y el tema claro/oscuro automáticamente en 9 idiomas.']
+      ['Temas adaptativos y 9 idiomas', 'Detecta Obsidian Prism y el tema claro u oscuro automáticamente en 9 idiomas.']
     ]
   },
   de: {
-    eyebrow: 'Open Source · Antigravity MCP App Plugin',
-    heroTitle: 'Chrome-Tabs & Split-Screen für Antigravity-Unterhaltungen',
+    heroTitle: 'Chrome-Tabs und Split-Screen für Antigravity',
     heroSub: 'Wechsle zwischen reinem Chrome-Tab-Modus und klassischer Seitenleiste. Ziehe Tabs zum Teilen, Vereinen oder Herauslösen in eigene Desktop-Fenster.',
-    tabOneLine: 'Schnellinstallation', copy: 'Kopieren', copied: 'Kopiert ✓',
+    tabOneLine: 'Schnellinstallation', copy: 'Kopieren', copied: 'Kopiert',
     dmTabs: 'Chrome-Tabs', dmSplit2: '2 Spalten', dmGrid4: '2×2 Raster', dmInteractive: 'Vorschau',
     featTitle: 'Highlights',
     feats: [
       ['Zwei umschaltbare Modi', 'Durchgehende Chrome-Tab-Leiste oder vertraute Seitenleiste mit Rechtsklick-Abkopplung.'],
       ['Eigenständige Desktop-Fenster', 'Ziehe einen Tab aus dem Fenster heraus für ein eigenes OS-Fenster mit Nachrichtenversand.'],
-      ['Adaptive Themes & 9 Sprachen', 'Passt sich automatisch an Obsidian Prism und Hell-/Dunkelmodus in 9 Sprachen an.']
+      ['Adaptive Themes und 9 Sprachen', 'Passt sich automatisch an Obsidian Prism und Hell- oder Dunkelmodus in 9 Sprachen an.']
     ]
   },
   ru: {
-    eyebrow: 'Open Source · Плагин MCP App для Antigravity',
     heroTitle: 'Вкладки как в Chrome и сплит-экран для чатов Antigravity',
     heroSub: 'Переключайтесь между режимом вкладок Chrome и классической боковой панелью. Перетаскивайте вкладки для разделения, слияния и вывода в отдельные окна.',
-    tabOneLine: 'Быстрая установка', copy: 'Копировать', copied: 'Скопировано ✓',
+    tabOneLine: 'Быстрая установка', copy: 'Копировать', copied: 'Скопировано',
     dmTabs: 'Вкладки Chrome', dmSplit2: '2 колонки', dmGrid4: 'Сетка 2×2', dmInteractive: 'Предпросмотр',
     featTitle: 'Возможности',
     feats: [
       ['Два режима работы', 'Полноширинная панель вкладок Chrome или привычный список чатов с откреплением по ПКМ.'],
       ['Отдельные окна рабочего стола', 'Вытяните вкладку за край окна, чтобы открыть её в независимом окне ОС с отправкой сообщений.'],
-      ['Адаптивные темы и 9 языков', 'Автоматически подстраивается под Obsidian Prism и светлую/тёмную тему на 9 языках.']
+      ['Адаптивные темы и 9 языков', 'Автоматически подстраивается под Obsidian Prism и светлую или тёмную тему на 9 языках.']
     ]
   },
   ja: {
-    eyebrow: 'オープンソース · Antigravity MCP App プラグイン',
     heroTitle: 'Antigravity の複数会話を Chrome タブのように分割・統合',
-    heroSub: 'Chrome タブモードと標準・切離しモードをワンクリック切替。ドラッグで複数同時表示・統合・アプリ外への独立デスクトップウィンドウ化に対応します。',
-    tabOneLine: 'ワンライナー導入', copy: 'コピー', copied: '完了 ✓',
+    heroSub: 'Chrome タブモードと標準・切離しモードをワンクリック切替。ドラッグで複数同時表示、統合、アプリ外への独立ウィンドウ化に対応します。',
+    tabOneLine: 'ワンライナー導入', copy: 'コピー', copied: '完了',
     dmTabs: 'Chrome タブ', dmSplit2: '左右2分割', dmGrid4: '2×2 グリッド', dmInteractive: 'プレビュー',
     featTitle: '主な特徴',
     feats: [
       ['選べる 2 つのモード', '全幅の Chrome タブバーと、右クリック・ドラッグで切り離せる標準サイドバーをいつでも切替可能。'],
       ['アプリ外への独立ウィンドウ化', 'タブを画面外へドラッグすると OS 独立ウィンドウで開き、メッセージ送信や最前面固定にも対応。'],
-      ['美化プラグイン自動適応 & 9 言語', 'Obsidian Prism などのテーマやライト/ダーク設定に自動追従し、9 言語を内蔵。']
+      ['美化プラグイン自動適応と 9 言語', 'Obsidian Prism などのテーマやライト・ダーク設定に自動追従し、9 言語を内蔵。']
     ]
   },
   ko: {
-    eyebrow: '오픈소스 · Antigravity MCP App 플러그인',
     heroTitle: 'Chrome 탭처럼 여러 Antigravity 대화를 동시에 분할·병합',
     heroSub: 'Chrome 탭 모드와 기본 분리 모드를 원클릭 전환하세요. 드래그로 다중 분할·병합하거나 앱 밖으로 독립 데스크톱 창을 띄울 수 있습니다.',
-    tabOneLine: '원라인 설치', copy: '복사', copied: '복사됨 ✓',
+    tabOneLine: '원라인 설치', copy: '복사', copied: '복사됨',
     dmTabs: 'Chrome 탭', dmSplit2: '좌우 2분할', dmGrid4: '2×2 그리드', dmInteractive: '미리보기',
     featTitle: '핵심 장점',
     feats: [
       ['2가지 모드 자유 전환', '전체 너비 Chrome 탭바와 우클릭·드래그 분리가 가능한 기본 사이드바를 언제든 전환합니다.'],
       ['앱 밖 독립 데스크톱 창', '탭을 창 밖으로 끌어내면 독립 OS 창으로 분리되며 메시지 전송과 항상 위 고정을 지원합니다.'],
-      ['테마 자동 적응 & 9개 언어', 'Obsidian Prism 등 UI 꾸미기 플러그인과 라이트/다크 모드를 자동 감지하고 9개 언어를 지원합니다.']
+      ['테마 자동 적응과 9개 언어', 'Obsidian Prism 등 UI 꾸미기 플러그인과 라이트·다크 모드를 자동 감지하고 9개 언어를 지원합니다.']
     ]
   }
 };
@@ -357,20 +468,20 @@ function detectInitialLang() {
 function renderDemo() {
   const el = document.getElementById('demoStage');
   el.className = 'demo-stage m-' + currentDemo;
-  const pane = (title, tabs, msg) => `<div class="dpane">
-    <div class="dtabs">${tabs.map((t, i) => `<span class="dtab ${i===0?'on':''}">${i===0?'<span class="dot-g"></span>':''}${t}</span>`).join('')}</div>
-    <div class="dbody"><div class="dbubble">${msg}</div><div>✓ Streaming live updates...</div></div>
+  const pane = (tabs, msg) => `<div class="dpane">
+    <div class="dtabs">${tabs.map((t, i) => `<span class="dtab ${i===0?'on':''}">${t}</span>`).join('')}</div>
+    <div class="dbody"><div class="dbubble">${msg}</div><div>Streaming live updates</div></div>
   </div>`;
   if (currentDemo === 'tabs') {
-    el.innerHTML = pane('API', ['API Refactor', 'iOS Build', 'Design Review', 'Release Notes'], 'Refactoring auth middleware & running test suite...');
+    el.innerHTML = pane(['API Refactor', 'iOS Build', 'Design Review', 'Release Notes'], 'Refactoring auth middleware and running test suite.');
   } else if (currentDemo === 'split2') {
-    el.innerHTML = pane('A', ['API Refactor', 'Release'], 'Running unit tests (42/42 passed)') + pane('B', ['iOS Build'], 'Compiling Swift targets...');
+    el.innerHTML = pane(['API Refactor', 'Release'], 'Running unit tests (42/42 passed)') + pane(['iOS Build'], 'Compiling Swift targets...');
   } else {
     el.innerHTML =
-      pane('1', ['API Refactor'], 'Tests green') +
-      pane('2', ['iOS Build'], 'Archiving IPA...') +
-      pane('3', ['Docs i18n'], '9 locales synced') +
-      pane('4', ['CI Watch'], 'All checks passed');
+      pane(['API Refactor'], 'Tests passed') +
+      pane(['iOS Build'], 'Archiving IPA') +
+      pane(['Docs i18n'], '9 locales synced') +
+      pane(['CI Watch'], 'All checks clean');
   }
 }
 
@@ -382,7 +493,7 @@ function renderAll() {
     if (d[k]) el.textContent = d[k];
   });
   document.getElementById('installCmd').textContent = COMMANDS[currentCmd];
-  document.getElementById('featGrid').innerHTML = d.feats.map(([h, p]) => `<div class="card"><h3>${h}</h3><p>${p}</p></div>`).join('');
+  document.getElementById('featGrid').innerHTML = d.feats.map(([h, p]) => `<div class="ledger-item"><h3>${h}</h3><p>${p}</p></div>`).join('');
   document.getElementById('langBar').innerHTML = LANGS.map(([code, label]) =>
     `<button class="lang-btn ${code === currentLang ? 'active' : ''}" data-lang="${code}" type="button">${label}</button>`
   ).join('');
